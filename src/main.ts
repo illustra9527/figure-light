@@ -38,12 +38,12 @@ const get = async (sex: string) => {
 const pose = () => POSES.find((p) => p.id === picked('pose'))!
 
 function update() {
-  const sex = picked('sex'), kind = picked('kind') as 'body' | 'box', body = bodies[sex], now = pose(), key = [sex, kind, now.id].join()
+  const sex = picked('sex') as 'male' | 'female', kind = picked('kind') as 'body' | 'box', body = bodies[sex], now = pose(), key = [sex, kind, now.id].join()
   document.body.dataset.tab = picked('tab')
   for (const label of $('poses').children) (label as HTMLElement).style.backgroundImage = `url(${root}pose-${sex}.webp)`
   $('pose-name').textContent = t(now.name)
   if (!body) (asked[sex] ??= get(sex)).then(update, (e) => { delete asked[sex]; fail(e) })
-  else if (key !== built) { figure = posed(body, now, kind); built = key }
+  else if (key !== built) { figure = posed(body, now, sex, kind); built = key }
   if (!figure) return
 
   view.around = round(view.around)

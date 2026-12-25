@@ -79,8 +79,10 @@ for (const [sex, list] of Object.entries(parts)) {
     for (const ends of [[0.03, 0.42], [0.45, 0.94]]) block('finger' + s, 'hand' + s, four, root.pivot, way, palm, { cut: [0.2, 0.7], ends, finger: { ...f, way } })
     const thumb = find('thumb' + s), t = finger(thumb)
     block('thumb' + s, 'hand' + s, thumb.points, thumb.pivot, t.way, palm, { finger: t })
-    // 腳：從腳跟到腳尖，前面矮後面高
-    block('foot' + s, 'foot' + s, all('foot' + s, ...['big', 'index', 'middle', 'ring', 'pinky'].map((n) => `toe_${n}${s}`)), pivot('foot' + s), (([x, , z]) => [x, 0, z])(sub(pivot('toe_index' + s), pivot('foot' + s))), U, { cut: [0.3, 0.85], ends: [0.02, 0.98] })
+    // 腳：從腳跟到腳尖，前面矮後面高。趾頭另外一塊，踮腳時才能彎
+    const forward = (([x, , z]) => [x, 0, z])(sub(pivot('toe_index' + s), pivot('foot' + s)))
+    block('foot' + s, 'foot' + s, all('foot' + s), pivot('foot' + s), forward, U, { cut: [0.3, 0.85], ends: [0.02, 0.96] })
+    block('toe' + s, 'foot' + s, all(...['big', 'index', 'middle', 'ring', 'pinky'].map((n) => `toe_${n}${s}`)), pivot('toe_index' + s), forward, U, { cut: [0.3, 0.6], ends: [0.1, 0.98] })
   }
 
   // 包圍盒樹：每次沿著最划算的方向切成兩半，直到每盒只剩一個三角形

@@ -1,9 +1,9 @@
 // 人偶：讀零件、照姿勢擺好，做成 trace.wgsl 讀的一整個模型。
 // 姿勢是用選的，換姿勢時才算一次，所以顯示卡只要處理一個模型，拖鏡頭才會順
-import { add, between, both, dot, part, spin, sub, turned, unit, type Turn, type Vec } from './vec'
+import { add, cross, dot, part, spin, sub, turned, unit, type Turn, type Vec } from './vec'
 
 /** 手勢：食指到小指各三個關節彎幾度；拇指往掌心、往小指、指節彎幾度 */
-const HANDS: Record<string, number[][]> = {
+export const HANDS: Record<string, number[][]> = {
   open: [[-4, 4, 2], [0, 4, 2], [0, 6, 3], [-2, 8, 4], [0, 0, 0]],
   relax: [[14, 22, 12], [22, 28, 16], [28, 32, 18], [32, 36, 20], [12, 8, 10]],
   fist: [[78, 98, 58], [82, 100, 60], [84, 100, 60], [84, 100, 60], [48, 52, 50]],
@@ -11,16 +11,19 @@ const HANDS: Record<string, number[][]> = {
 /** 手指的關節在全長的哪裡 */
 const KNUCKLES = [0, 0.42, 0.72], THUMB = [0, 0.5]
 
+/** 每塊骨頭的方向、左右手的手勢、左右腳趾頭往上彎幾度 */
+export interface Stance { turn: Turn[]; hands: (string | number[][])[]; toes: number[] }
 export interface Pose {
-  id: string; name: string; group: string; hands: [string, string]; flow: string; seat?: boolean; air?: number; plant?: ('L' | 'R')[]
+  id: string; name: string; group: string; flow: string; seat?: boolean; air?: number
   /** 強透視：對準哪裡、左右角度、上下角度、多遠 */
   shot: [string, number, number, number]
-  bones: (Turn | 0)[]
+  /** 男女體型不同，手腳碰到的位置各算各的（tools/poses.mjs） */
+  male: Stance; female: Stance
 }
 interface Finger { k: number; way: Vec; long: number; axis: Vec; side: Vec }
 interface Part { name: string; bone: number; points: number; faces: number; nodes: number; along: Vec; from: Vec; finger?: Finger }
-interface Bone { name: string; up: number; pivot: Vec; rest: Turn }
-interface Look { parts: Part[]; rest: Float32Array; coarse: Uint32Array; edges: Uint32Array; fine: Uint32Array; nodes: Uint16Array }
+export interface Bone { name: string; up: number; pivot: Vec; rest: Turn }
+export interface Look { parts: Part[]; rest: Float32Array; coarse: Uint32Array; edges: Uint32Array; fine: Uint32Array; nodes: Uint16Array }
 export interface Body { bones: Bone[]; body: Look; box: Look }
 export interface Seat { at: Vec; half: Vec }
 export interface Figure {
@@ -82,30 +85,54 @@ function bend(p: Vec, from: Vec, { k, way, long, axis, side }: Finger, shape: nu
   return add(from, q)
 }
 
-export function posed(body: Body, pose: Pose, kind: 'body' | 'box'): Figure {
-  const { bones } = body, { parts, rest, coarse, edges, fine, nodes } = body[kind], index = (name: string) => bones.findIndex((b) => b.name === name)
-  // 每塊骨頭的方向和位置
-  const turn = bones.map((b, i) => pose.bones[i] ? both(pose.bones[i] as Turn, b.rest) : undefined) as Turn[]
-  for (const s of ['.L', '.R']) turn[index('shoulder' + s)] = part(turn[index('chest')], turn[index('arm_upper' + s)], 0.45)
+/** 照每塊骨頭的方向，從骨盆開始接出位置 */
+export function placed(bones: Bone[], turn: Turn[]) {
   const place: Vec[] = []
   bones.forEach((b, i) => { place[i] = b.up < 0 ? [0, 0, 0] : add(place[b.up], turned(turn[b.up], sub(b.pivot, bones[b.up].pivot))) })
-  if (pose.plant) plant(body, pose.plant, turn, place)
-
-  const nc = rest.length / 3, n = nc + edges.length / 2, P = new Float32Array(n * 3), N = new Float32Array(n * 3), cut = new Float32Array(n), mid = new Float32Array(n)
+  return place
+}
+/** 每個頂點擺好的位置。soft：脖子順著胸口到頭慢慢轉過去，領口才不會翹起來；方塊版的脖子維持一整塊 */
+export function skin(bones: Bone[], { parts, rest }: Look, { turn, hands, toes }: Stance, place: Vec[], soft: boolean) {
+  const P = new Float32Array(rest.length), index = (name: string) => bones.findIndex((b) => b.name === name), chest = index('chest'), neck = index('neck'), head = index('head')
+  const tall = sub(bones[head].pivot, bones[neck].pivot), up = dot(tall, tall), lean = add(place[neck], turned(turn[chest], tall), 0.5)
   let i = 0
   for (const p of parts) {
-    const { pivot, name } = bones[p.bone], q = turn[p.bone], o = place[p.bone], hand = p.finger && HANDS[pose.hands[name.endsWith('L') ? 0 : 1]], torso = !/\./.test(name)
+    const { pivot, name } = bones[p.bone], q = turn[p.bone], o = place[p.bone], left = name.endsWith('L') ? 0 : 1, shape = hands[left], hand = p.finger && (typeof shape === 'string' ? HANDS[shape] : shape)
+    const toe = p.name.startsWith('toe') && toes[left] ? spin(unit(cross([0, 1, 0], p.along)), -toes[left] * RAD) : undefined
     for (const end = i + p.points; i < end; i++) {
-      const v: Vec = [rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]], w = add(o, turned(q, sub(hand ? bend(v, p.from, p.finger!, hand) : v, pivot)))
+      let v: Vec = [rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]], w: Vec
+      if (soft && p.bone === neck) {
+        const k = dot(sub(v, pivot), tall) / up, t = Math.min(1, Math.max(0, k)), a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t
+        const middle: Vec = [0, 1, 2].map((j) => o[j] * a + lean[j] * b + place[head][j] * c) as Vec
+        w = add(middle, turned(part(turn[chest], turn[head], ease(0, 1, k)), sub(v, add(pivot, tall, t))))
+      } else {
+        if (hand) v = bend(v, p.from, p.finger!, hand)
+        if (toe) { const under: Vec = [p.from[0], p.from[1] * 0.3, p.from[2]]; v = add(under, turned(toe, sub(v, under))) }
+        w = add(o, turned(q, sub(v, pivot)))
+      }
       P.set(w, i * 3)
-      cut[i] = dot(sub(v, p.from), p.along)
-      mid[i] = torso ? v[0] * 20 : 99
+    }
+  }
+  return P
+}
+
+export function posed(body: Body, pose: Pose, sex: 'male' | 'female', kind: 'body' | 'box'): Figure {
+  const { bones } = body, { parts, rest, coarse, edges, fine, nodes } = body[kind], { turn } = pose[sex], place = placed(bones, turn)
+  const nc = rest.length / 3, n = nc + edges.length / 2, P = new Float32Array(n * 3), N = new Float32Array(n * 3), cut = new Float32Array(n), mid = new Float32Array(n)
+  P.set(skin(bones, body[kind], pose[sex], place, kind === 'body'))
+  let i = 0
+  for (const p of parts) {
+    const torso = !/\./.test(bones[p.bone].name)
+    for (const end = i + p.points; i < end; i++) {
+      cut[i] = dot(sub([rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]], p.from), p.along)
+      mid[i] = torso ? rest[i * 3] * 20 : 99
     }
   }
 
-  // 站到地上，左右前後置中
+  // 站到地上，左右前後置中。骨盆不算：方塊版的骨盆比較低，坐在地上時會害手腳懸空
   const low: Vec = [Infinity, Infinity, Infinity], high: Vec = [-Infinity, -Infinity, -Infinity]
-  for (let i = 0; i < nc * 3; i++) { const k = i % 3; if (P[i] < low[k]) low[k] = P[i]; if (P[i] > high[k]) high[k] = P[i] }
+  i = 0
+  for (const p of parts) for (const end = i + p.points * 3; i < end; i++) { const k = i % 3; if (P[i] < low[k] && (k !== 1 || p.name !== 'pelvis')) low[k] = P[i]; if (P[i] > high[k]) high[k] = P[i] }
   const move: Vec = [-(low[0] + high[0]) / 2, (pose.air ?? 0) - low[1], -(low[2] + high[2]) / 2]
   for (let i = 0; i < nc * 3; i++) P[i] += move[i % 3]
   const joints: Record<string, Vec> = {}
@@ -197,27 +224,6 @@ export function posed(body: Body, pose: Pose, kind: 'body' | 'box'): Figure {
   }
   build(0, roots)
   return { mesh: out, low: add(low, move), high: add(high, move), joints, points, seat }
-}
-
-/** 彎膝蓋，讓腳剛好踩到地面。地面是身體其他部分最低的地方 */
-function plant({ bones, body: { parts, rest } }: Body, feet: string[], turn: Turn[], place: Vec[]) {
-  const index = (name: string) => bones.findIndex((b) => b.name === name), low = (at: (bone: number) => boolean) => {
-    let i = 0, y = Infinity
-    for (const p of parts) for (const end = i + p.points; i < end; i++) if (at(p.bone)) y = Math.min(y, place[p.bone][1] + turned(turn[p.bone], sub([rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]], bones[p.bone].pivot))[1])
-    return y
-  }
-  const planted = feet.map((s) => index('foot.' + s)), ground = low((b) => !planted.includes(b))
-  for (const [n, s] of feet.entries()) {
-    const foot = planted[n], hip = index('leg_upper.' + s), knee = index('leg_lower.' + s), H = place[hip], K = place[knee], A = place[foot]
-    const upper = sub(K, H), lower = sub(A, K), a = Math.hypot(...upper), b = Math.hypot(...lower), to = add(A, [0, ground - low((x) => x === foot), 0]), way = sub(to, H), d = Math.min(Math.hypot(...way), (a + b) * 0.998), u = unit(way)
-    // 膝蓋留在原本的那一側
-    const out = unit(sub(upper, u.map((v) => v * dot(upper, u)) as Vec)), along = (a * a - b * b + d * d) / (2 * d), side = Math.sqrt(Math.max(a * a - along * along, 0))
-    const knee2 = add(add(H, u, along), out, side), foot2 = add(H, u, d)
-    turn[hip] = both(between(upper, sub(knee2, H)), turn[hip])
-    turn[knee] = both(between(lower, sub(foot2, knee2)), turn[knee])
-    place[knee] = knee2
-    place[foot] = foot2
-  }
 }
 
 function furthest(P: Float32Array, from: number, count: number, way: Vec): Vec {

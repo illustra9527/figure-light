@@ -1,18 +1,89 @@
 [
-  { "id": "stand", "name": "放鬆站", "group": "站", "clip": "137_28", "at": 1718, "hands": ["relax", "relax"], "flow": "foot.L", "flat": ["L", "R"], "plant": ["R"], "around": 25, "shot": ["head", 30, 50, 0.6] },
-  { "id": "akimbo", "name": "叉腰", "group": "站", "clip": "137_28", "at": 2577, "hands": ["relax", "relax"], "flow": "foot.R", "flat": ["L", "R"], "plant": ["R"], "around": 25, "shot": ["foot.R", 40, 2, 0.75] },
-  { "id": "halt", "name": "伸手擋", "group": "站", "clip": "02_05", "at": 520, "hands": ["relax", "open"], "flow": "foot.L", "flat": ["L"], "plant": ["R"], "around": 15, "shot": ["hand.R", -10, 0, 0.4] },
-  { "id": "reach", "name": "伸手摘", "group": "站", "clip": "13_10", "at": 554, "hands": ["relax", "open"], "flow": "foot.L", "flat": ["L"], "plant": ["R"], "around": 20, "shot": ["hand.R", 10, 55, 0.5] },
-  { "id": "chin", "name": "托腮坐", "group": "坐蹲跪", "clip": "13_04", "at": 1831, "hands": ["relax", "relax"], "flow": "leg_lower.L", "seat": true, "flat": ["L", "R"], "plant": ["R"], "around": -35, "shot": ["foot.R", -20, 5, 0.6] },
-  { "id": "cross", "name": "翹腳坐", "group": "坐蹲跪", "clip": "14_30", "at": 2375, "hands": ["relax", "relax"], "flow": "foot.L", "seat": true, "flat": ["L"], "around": -35, "shot": ["foot.R", 35, 10, 0.65] },
-  { "id": "ground", "name": "坐地上", "group": "坐蹲跪", "clip": "82_05", "at": 2074, "hands": ["relax", "relax"], "flow": "foot.L", "flat": ["L", "R"], "plant": ["L", "R"], "around": -50, "shot": ["foot.R", -30, 8, 0.45] },
-  { "id": "squat", "name": "蹲", "group": "坐蹲跪", "clip": "69_70", "at": 322, "hands": ["relax", "relax"], "flow": "foot.L", "plant": ["R"], "around": -50, "shot": ["head", -40, 40, 0.6] },
-  { "id": "kneel", "name": "單膝跪", "group": "坐蹲跪", "clip": "23_03", "at": 313, "hands": ["relax", "relax"], "flow": "leg_lower.R", "flat": ["L"], "plant": ["L"], "around": -50, "shot": ["leg_lower.L", 30, 15, 0.8] },
-  { "id": "walk", "name": "走", "group": "動", "clip": "02_01", "at": 90, "hands": ["relax", "relax"], "flow": "foot.R", "around": 55, "shot": ["head", 60, 35, 0.6] },
+  { "id": "stand", "name": "放鬆站", "group": "站", "clip": "137_28", "at": 1718, "hands": ["relax", "relax"], "flow": "foot.L", "around": 25, "shot": ["head", 30, 50, 0.6], "fix": [
+    ["stand", "L"],
+    ["foot", "R", {}]
+  ] },
+  { "id": "akimbo", "name": "叉腰", "group": "站", "clip": "137_28", "at": 2577, "hands": ["relax", "relax"], "flow": "foot.R", "around": 25, "shot": ["foot.R", 40, 2, 0.75], "fix": [
+    ["stand", "L"],
+    ["foot", "R", {}],
+    ["hand", "L", {"on": "pelvis", "spot": [0.8, 0.75, 0.25], "out": [1, 0.15, 0.2], "fingers": [-0.25, -0.45, 1], "elbow": [1, 0, -0.35], "curl": 0.35}],
+    ["hand", "R", {"on": "pelvis", "spot": [-0.8, 0.75, 0.25], "out": [-1, 0.15, 0.2], "fingers": [0.25, -0.45, 1], "elbow": [-1, 0, -0.35], "curl": 0.35}]
+  ] },
+  { "id": "halt", "name": "伸手擋", "group": "站", "clip": "02_05", "at": 520, "hands": ["relax", "open"], "flow": "foot.L", "around": 15, "shot": ["hand.R", -10, 0, 0.4], "fix": [
+    ["stand", "L"],
+    ["foot", "R", {"heel": 15}]
+  ] },
+  { "id": "reach", "name": "伸手摘", "group": "站", "clip": "13_10", "at": 554, "hands": ["relax", "open"], "flow": "foot.L", "around": 20, "shot": ["hand.R", 10, 55, 0.5], "fix": [
+    ["stand", "L"],
+    ["foot", "R", {"heel": 40}]
+  ] },
+  { "id": "chin", "name": "托腮坐", "group": "坐蹲跪", "clip": "13_04", "at": 1831, "hands": ["relax", "relax"], "flow": "leg_lower.L", "seat": true, "around": -35, "shot": ["foot.R", -20, 5, 0.6], "fix": [
+    ["aim", "leg_upper.L", {"way": [0.16, 0.1, 1], "front": [0, 1, 0]}],
+    ["aim", "leg_lower.L", {"way": [0.03, -1, 0.02], "front": [0, 0, 1]}],
+    ["stand", "L", {"yaw": 14}],
+    ["foot", "R", {}],
+    ["lean", "L", {"turn": [1, 0, -0.2], "on": ["leg_upper.L", "leg_lower.L"], "hand": {"on": "head", "spot": [0.35, -0.9, 0.45], "out": [0.3, -1, 0.2], "palm": [-0.35, 0.8, -0.5], "fingers": [0.5, 0.8, -0.3], "by": "heel", "elbow": [0.7, -1, 0.3], "curl": 0.4}}],
+    ["hand", "R", {"on": "leg_upper.R", "spot": [0, -0.6, 0.5], "out": [0, 0, 1], "fingers": [0.5, -0.1, 1], "elbow": [-1, -0.2, -0.4], "curl": 0.4}]
+  ] },
+  { "id": "cross", "name": "翹腳坐", "group": "坐蹲跪", "clip": "14_30", "at": 2375, "hands": ["relax", "relax"], "flow": "foot.L", "seat": true, "around": -35, "shot": ["foot.R", 12, 4, 0.65], "fix": [
+    ["turn", "belly", [-13, 0, 0]],
+    ["turn", "chest", [-4, 0, 0]],
+    ["turn", "neck", [10, 0, 0]],
+    ["turn", "head", [6, 0, 0]],
+    ["aim", "leg_upper.L", {"way": [-0.2, 0, 1], "front": [0, 1, 0]}],
+    ["aim", "leg_lower.L", {"way": [0, -1, 0.02], "front": [0, 0, 1]}],
+    ["stand", "L", {"yaw": 5}],
+    ["aim", "leg_upper.R", {"way": [0.56, 0.25, 1], "front": [0, 1, 0]}],
+    ["rest", "leg_upper.R", {"on": ["leg_upper.L", "leg_lower.L"], "axis": [-1, 0, 0], "soft": 0.019, "near": 0.2}],
+    ["aim", "leg_lower.R", {"way": [0.1, -1, 0.3], "front": [0, 0.3, 1]}],
+    ["rest", "leg_lower.R", {"on": ["leg_upper.L", "leg_lower.L"], "axis": [0, 0, 1], "soft": 0.008, "most": 50}],
+    ["point", "R", 0.35],
+    ["hand", "L", {"on": "leg_upper.R", "spot": [0.2, -0.8, 0.5], "out": [0.5, 0, 1], "fingers": [-0.8, 0, 0.5], "elbow": [1, -0.3, -0.3], "curl": 0.5}],
+    ["hand", "R", {"on": "leg_upper.R", "spot": [-0.7, -0.45, 0.2], "out": [-1, 0, 0.5], "fingers": [0.4, 0.1, 1], "elbow": [-1, -0.3, -0.5], "curl": 0.5}]
+  ] },
+  { "id": "ground", "name": "坐地上", "group": "坐蹲跪", "clip": "82_05", "at": 2074, "hands": ["relax", "relax"], "flow": "foot.L", "around": 38, "shot": ["foot.R", -30, 8, 0.45], "fix": [
+    ["turn", "belly", [-22, 0, -8]],
+    ["turn", "chest", [-14, 0, -7]],
+    ["turn", "neck", [15, 0, 7]],
+    ["turn", "head", [15, 0, 7]],
+    ["ground", "", ["pelvis"]],
+    ["foot", "L", {}],
+    ["foot", "R", {}],
+    ["hand", "L", {"on": "floor", "around": 150, "fingers": [0.5, 0, -1], "elbow": [0.3, -0.2, -1], "curl": 0.15}],
+    ["hand", "R", {"on": "leg_lower.R", "spot": [0, 0.75, 0.6], "out": [0, 0.5, 1], "fingers": [0.3, -1, 0.5], "elbow": [-1, 0.1, -0.2], "curl": 0.4}]
+  ] },
+  { "id": "squat", "name": "蹲", "group": "坐蹲跪", "clip": "69_70", "at": 322, "hands": ["relax", "relax"], "flow": "foot.L", "around": -50, "shot": ["head", -40, 40, 0.6], "fix": [
+    ["turn", "neck", [-14, 0, 0]],
+    ["turn", "head", [-14, 0, 0]],
+    ["hips", "", 0.42],
+    ["foot", "L", {"yaw": 28, "at": [0.1, 0.02], "knee": [0.6, 0.4, 1]}],
+    ["foot", "R", {"yaw": -28, "at": [-0.1, 0.02], "knee": [-0.6, 0.4, 1]}],
+    ["hand", "L", {"on": "leg_upper.L", "spot": [-0.1, -0.8, 0.5], "out": [0, -0.2, 1], "palm": [0, -1, -0.2], "fingers": [-0.35, -0.5, 1], "by": "heel", "elbow": [1, -0.3, 0], "shape": "relax", "curl": 0.25}],
+    ["hand", "R", {"on": "leg_upper.R", "spot": [0.1, -0.8, 0.5], "out": [0, -0.2, 1], "palm": [0, -1, -0.2], "fingers": [0.35, -0.5, 1], "by": "heel", "elbow": [-1, -0.3, 0], "shape": "relax", "curl": 0.25}]
+  ] },
+  { "id": "kneel", "name": "單膝跪", "group": "坐蹲跪", "clip": "23_03", "at": 313, "hands": ["relax", "relax"], "flow": "leg_lower.R", "around": -50, "shot": ["leg_lower.L", 30, 15, 0.8], "fix": [
+    ["kneel", "R", {"heel": 72}],
+    ["foot", "L", {}],
+    ["hand", "L", {"on": "leg_upper.L", "spot": [0, -0.75, 0.5], "out": [0, 0, 1], "fingers": [-0.6, -0.2, 1], "elbow": [1, 0, -0.5], "curl": 0.5}]
+  ] },
+  { "id": "walk", "name": "走", "group": "動", "clip": "02_01", "at": 90, "hands": ["relax", "relax"], "flow": "foot.R", "around": 55, "shot": ["head", 60, 35, 0.6], "fix": [
+    ["stand", "R"],
+    ["foot", "L", {"heel": 50}]
+  ] },
   { "id": "run", "name": "跑", "group": "動", "clip": "09_01", "at": 35, "hands": ["fist", "fist"], "flow": "foot.L", "around": 55, "shot": ["foot.L", 150, 5, 0.5] },
-  { "id": "punch", "name": "出拳", "group": "動", "clip": "144_28", "at": 1934, "hands": ["fist", "fist"], "flow": "foot.R", "flat": ["L"], "plant": ["R"], "around": -40, "shot": ["hand.R", 0, 0, 0.35] },
-  { "id": "kick", "name": "前踢", "group": "動", "clip": "135_04", "at": 810, "hands": ["fist", "fist"], "flow": "foot.L", "flat": ["L"], "around": -45, "shot": ["foot.R", 0, -10, 0.4] },
+  { "id": "punch", "name": "出拳", "group": "動", "clip": "144_28", "at": 1934, "hands": ["fist", "fist"], "flow": "foot.R", "around": -40, "shot": ["hand.R", 0, 0, 0.35], "fix": [
+    ["turn", "neck", [-10, 0, 0]],
+    ["turn", "head", [-12, 0, 0]],
+    ["stand", "L"],
+    ["foot", "R", {"heel": 60}]
+  ] },
+  { "id": "kick", "name": "前踢", "group": "動", "clip": "135_04", "at": 810, "hands": ["fist", "fist"], "flow": "foot.L", "around": -45, "shot": ["foot.R", 0, -10, 0.4], "fix": [
+    ["stand", "L"]
+  ] },
   { "id": "pitch", "name": "投球", "group": "動", "clip": "124_01", "at": 396, "hands": ["open", "fist"], "flow": "foot.R", "around": 60, "shot": ["foot.L", 35, 5, 0.5] },
-  { "id": "dance", "name": "跳舞", "group": "動", "clip": "05_04", "at": 715, "hands": ["open", "relax"], "flow": "foot.L", "flat": ["R"], "around": 45, "shot": ["hand.R", -60, 0, 0.5] },
+  { "id": "dance", "name": "跳舞", "group": "動", "clip": "05_19", "at": 240, "hands": ["open", "relax"], "flow": "foot.L", "around": 45, "shot": ["hand.R", -60, 0, 0.5], "fix": [
+    ["stand", "R", {"heel": 45}],
+    ["point", "L", 1]
+  ] },
   { "id": "fly", "name": "飛踢", "group": "動", "clip": "90_05", "at": 277, "hands": ["relax", "fist"], "flow": "foot.R", "air": 0.5, "around": -60, "shot": ["foot.L", 50, 20, 0.5] }
 ]

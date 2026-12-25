@@ -60,7 +60,7 @@ if (want('guide')) {
   // 動態線：有線和沒線各一張，按鈕切換
   for (const [name, pose, sex, a, w] of [['kick', 'kick', 'female', -70, 460], ['dance', 'dance', 'male', 62, 690], ['run', 'run', 'female', 75, 460], ['reach', 'reach', 'male', 30, 460]]) for (const line of ['', 'flow']) await one(name + (line && '-line'), [pose, sex, a, 2, 4, { line }], [w, 800], w * 1.5)
   await one('tilt', ['stand', 'male', 5, 2, 4.5, { line: 'tilt' }], [700, 800], 1050)
-  for (const kind of ['body', 'box']) await one('sit-' + kind, ['ground', 'male', -50, 12, 3, { kind }], [1280, 600], 1800)
+  for (const kind of ['body', 'box']) await one('sit-' + kind, ['ground', 'male', 38, 12, 3, { kind }], [1280, 600], 1800)
   // 透視：同一個姿勢，離手 7 公尺走到 35 公分
   for (const [i, far] of [7, 3, 1.5, 1, 0.7, 0.5, 0.35].entries()) await one('near-' + i, ['halt', 'male', -10, 0, far, { look: 'hand.R', high: 38 }], [800, 700], 1200)
   for (const [name, up] of [['low', -32], ['level', 12], ['high', 52]]) await one('eye-' + name, ['walk', 'male', 40, up, 2.2, { kind: 'box', line: 'eye' }], [400, 532], 800)
