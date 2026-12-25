@@ -1,0 +1,176 @@
+:root { color-scheme: dark; font: 15px/1.5 system-ui, 'PingFang TC', 'Noto Sans TC', sans-serif; color: #e4e4e4; background: #2b2b2b }
+:root:lang(ja) { font-family: system-ui, 'Hiragino Sans', 'Noto Sans JP', sans-serif }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; height: 100dvh; display: grid; grid-template-columns: 1fr 324px; overflow: hidden }
+main { position: relative; min-width: 0; min-height: 0 }
+#view { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab }
+#view:active { cursor: grabbing }
+.note { position: absolute; inset: 0; margin: auto; width: min(26em, 86%); height: fit-content; padding: 20px; background: #1d1d1d; border-radius: 8px }
+.note p { margin: 0 0 10px }
+a { color: #ffd873 }
+:focus-visible, fieldset label:has(:focus-visible) { outline: 2px solid #ffd873; outline-offset: 2px }
+#view:focus-visible { outline-offset: -2px }
+button, select { font: inherit; color: inherit; padding: 6px 0; border: 1px solid #666; border-radius: 6px; background: #3b3b3b; cursor: pointer; touch-action: manipulation }
+.strong { background: #ffd873; border-color: #ffd873; color: #1d1d1d }
+
+.langs { position: absolute; z-index: 1; top: 12px; right: 14px; display: flex; gap: 12px; font-size: 13px; text-shadow: 0 1px 3px #1d1d1d }
+.langs a { color: #d0d0d0; text-decoration: none }
+.langs a:hover { text-decoration: underline }
+.langs [aria-current] { color: #fff; font-weight: 700 }
+
+/* 輔助線：下面墊一條深色，畫面亮的暗的地方都看得到 */
+#guides { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke-linecap: round; stroke-linejoin: round }
+#guides .under { stroke: #1d1d1d90; stroke-width: 5 }
+#guides .tilt { stroke: #fff; stroke-width: 2.2 }
+#guides .flow { stroke: #ffd873; stroke-width: 3 }
+#guides .eye { stroke: #7cc4f5; stroke-width: 1.8; stroke-dasharray: 10 7; stroke-linecap: butt }
+#guides text { fill: #fff; stroke: #1d1d1dd0; stroke-width: 4; paint-order: stroke; font-size: 14px; font-variant-numeric: tabular-nums }
+
+/* 常用角度：疊在畫面下緣 */
+#angles { position: absolute; inset: auto 12px 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: none }
+#angles > * { pointer-events: auto; padding: 5px 11px; border: 1px solid #ffffff30; border-radius: 6px; background: #1d1d1dc0; font-size: 14px; line-height: 21px; white-space: nowrap }
+#angles .strong { background: #ffd873 }
+#angles button:hover:not(.strong) { background: #3b3b3b }
+#angles label { padding: 0 0 0 10px; color: #c8c8c8 }
+#angles select { padding: 5px 6px; border: 0; background: none; color: #fff; line-height: 21px }
+#angles option { background: #2b2b2b }
+
+/* 計時：只留畫面和倒數，手碰到畫面也不會動到鏡頭 */
+dialog { width: min(360px, 100% - 32px); padding: 18px 20px; border: 0; border-radius: 8px; background: #2b2b2b; color: inherit }
+dialog::backdrop { background: #0009 }
+dialog form { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px }
+#pace form { grid-template-columns: repeat(4, 1fr) }
+dialog :is(h2, p, .plain) { grid-column: 1 / -1 }
+dialog h2 { margin: 0; font-size: 17px }
+dialog p { margin: 0 0 6px; color: #c8c8c8 }
+dialog .plain { background: none; border-color: transparent; color: #b0b0b0 }
+#timer .custom { grid-template-columns: auto 1fr auto auto auto; align-items: center; margin-top: 12px }
+#minutes { width: 3.6em; padding: 5px 6px; border: 1px solid #666; border-radius: 6px; background: #1d1d1d; color: inherit; font: inherit; font-size: 16px; text-align: right }
+#begin { padding: 6px 14px }
+#clock { display: none; position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 14px; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-radius: 8px; background: #1d1d1dd0 }
+#clock b { margin-right: 6px; font-size: 26px; line-height: 1.3; font-weight: 600; font-variant-numeric: tabular-nums }
+#clock span { color: #c8c8c8; font-variant-numeric: tabular-nums }
+#clock span:empty { display: none }
+#clock button { padding: 6px 12px }
+#clock.over b { color: #ffd873 }
+.drawing { grid-template: 100% / 100% !important }
+.drawing :is(aside, .langs, #angles) { display: none }
+.drawing #clock { display: flex }
+.drawing #view { pointer-events: none }
+
+#curtain { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; background: #262626; opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s; pointer-events: none }
+#curtain.on { opacity: 1; visibility: visible }
+#curtain p { margin: 0; color: #c8c8c8 }
+#curtain svg { width: 132px; fill: none; stroke: #e4e4e4; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round }
+/* 分開寫：沒有名稱的 animation 縮寫，建置時會被壓縮成 animation: none */
+#curtain :is([class], .ground) { animation-duration: .9s; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-play-state: paused }
+#curtain.on :is(g, .ground) { animation-play-state: running }
+#curtain .walker { animation-name: bob; animation-duration: .45s }
+#curtain .leg { animation-name: thigh }
+#curtain .shin { animation-name: shin }
+#curtain .arm { animation-name: swing }
+#curtain .fore { animation-name: fore }
+#curtain .far { stroke: #8c8c8c }
+#curtain .leg.far, #curtain .far .shin, #curtain .arm:not(.far), #curtain .arm:not(.far) .fore { animation-delay: -.45s }
+#curtain .ground { stroke: #777; stroke-width: 2; stroke-dasharray: 14 9 4 9; animation-name: ground; animation-duration: .66s; animation-timing-function: linear }
+@keyframes bob { 0%, 100% { transform: translateY(2.4px) } 50% { transform: none } }
+@keyframes thigh { 0%, 100% { transform: rotate(-25deg); animation-timing-function: linear } 50% { transform: rotate(23deg) } }
+@keyframes shin { 0%, 100% { transform: rotate(3deg) } 38% { transform: rotate(4deg) } 50% { transform: rotate(20deg) } 70% { transform: rotate(54deg) } 90% { transform: rotate(10deg) } }
+@keyframes swing { 0%, 100% { transform: rotate(-26deg) } 50% { transform: rotate(24deg) } }
+@keyframes fore { 0%, 100% { transform: rotate(-30deg) } 50% { transform: rotate(-10deg) } }
+@keyframes ground { to { stroke-dashoffset: 36 } }
+@media (prefers-reduced-motion: reduce) { #curtain :is([class], .ground) { animation-duration: 0s } }
+
+aside { padding: 9px 20px 10px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; overflow: auto; min-width: 0 }
+header { display: flex; justify-content: space-between; align-items: baseline }
+h1 { margin: 0; font-size: 17px; font-weight: 600 }
+header a { font-size: 14px }
+fieldset { margin: 0; padding: 0; border: 0; min-width: 0 }
+legend { padding: 0 }
+fieldset label { cursor: pointer; white-space: nowrap }
+fieldset input { position: absolute; opacity: 0; pointer-events: none }
+input[type=range] { width: 100%; min-width: 0; height: 24px; margin: 0; accent-color: #ffd873 }
+
+.segment { position: relative; display: flex }
+.segment:has(legend) { padding-left: 58px }
+.segment legend { position: absolute; left: 0; top: 6px }
+.segment label { position: relative; flex: 1; text-align: center; align-content: center; padding: 5px 0; border: 1px solid #666 }
+.segment label + label { border-left: 0 }
+.segment label:first-of-type { border-radius: 6px 0 0 6px }
+.segment label:last-of-type { border-radius: 0 6px 6px 0 }
+.segment label:has(:checked) { background: #e4e4e4; color: #1d1d1d }
+.many label:has(:checked) + label:has(:checked) { border-left: 1px solid #999; margin-left: -1px }
+.who { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+
+#poses { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px }
+#poses label { position: relative; aspect-ratio: 67 / 54; border-radius: 6px; background-size: 400% 400% }
+#poses label:has(:checked) { box-shadow: 0 0 0 2px #ffd873 }
+.poses p { display: flex; justify-content: space-between; margin: 5px 0 0; font-size: 14px }
+.poses button { padding: 0; border: 0; background: none; color: #ffd873; text-decoration: underline; text-underline-offset: 3px }
+.tabs { display: none }
+
+#side { display: block; width: 100%; border-radius: 6px; background: #232323; touch-action: none; cursor: move; fill: none; stroke-linecap: round; stroke-linejoin: round }
+#side .floor { stroke: #777 }
+#side .sight { stroke: #ffffff38 }
+#side .eye { stroke: #7cc4f5; stroke-dasharray: 5 4; stroke-linecap: butt }
+#side .man { stroke: #d8d8d8; stroke-width: 3.4 }
+#side .man.far { stroke: #8c8c8c }
+#side .cam { fill: #ffd873; stroke: #232323; stroke-width: 2; paint-order: stroke }
+#side text { fill: #b8b8b8; font-size: 11.5px; font-variant-numeric: tabular-nums }
+.range { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 12px; white-space: nowrap }
+.range small { grid-column: 2; display: flex; justify-content: space-between; margin-top: -3px; font-size: 12px; line-height: 1.3; color: #b0b0b0 }
+
+.light { display: grid; grid-template-columns: 78px 1fr; gap: 0 16px; align-items: center }
+#dome { grid-row: span 2; position: relative; width: 78px; aspect-ratio: 1; border-radius: 50%; border: 1px solid #777; background: #232323; touch-action: none; cursor: pointer }
+#dome::before { content: ''; position: absolute; inset: 0; margin: auto; width: 14px; height: 14px; border-radius: 50%; background: #8a8a8a }
+#dome::after { content: ''; position: absolute; inset: 25%; border: 1px dashed #666; border-radius: 50% }
+#lamp { z-index: 1; position: absolute; width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: #ffd873; box-shadow: 0 0 0 3px #232323 }
+
+.looks { display: grid; gap: 8px }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.actions button { display: grid; padding: 4px 0; line-height: 1.4 }
+.actions small { font-size: 12px; color: #c4c4c4 }
+.actions .strong small { color: #5a4a1c }
+#share { grid-column: 1 / -1 }
+
+/* 英文和日文的字比較長 */
+:root:is(:lang(en), :lang(ja)) {
+  .segment label { flex: 1 1 auto; padding-inline: 2px; font-size: 13px; line-height: 22px }
+  .looks .segment { padding-left: 0 }
+  .looks legend { clip-path: inset(50%); pointer-events: none }
+  .range small { font-size: 11px }
+  .light .range { grid-template-columns: 1fr }
+  .light .range > span { font-size: 13px; line-height: 1.2 }
+}
+
+@media (max-aspect-ratio: 1) {
+  body { grid-template: 1fr auto / 100% }
+  aside { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 14px calc(8px + env(safe-area-inset-bottom)); overflow: visible }
+  /* 標題疊在畫面上方，不佔畫面高度，也不擋住拖動 */
+  header { position: fixed; inset: 0 0 auto; padding: calc(10px + env(safe-area-inset-top)) 14px 0; pointer-events: none; text-shadow: 0 1px 3px #1d1d1d }
+  h1 { font-size: 15px }
+  header a { padding: 6px 0; margin: -6px 0; pointer-events: auto }
+  .langs { top: calc(38px + env(safe-area-inset-top)) }
+  /* 姿勢排成一列，左右滑動 */
+  #poses { display: flex; gap: 8px; overflow-x: auto; margin: 0 -14px; padding: 2px 14px; scrollbar-width: none }
+  #poses label { flex: none; width: 78px }
+  .poses p { margin-top: 3px }
+  /* 四組設定輪流顯示，疊在同一格，切換時畫面才不會忽大忽小 */
+  .tabs { display: flex; order: 9; margin: 0 -14px; border-top: 1px solid #484848 }
+  .tabs label { flex: 1; padding: 9px 0; text-align: center; color: #b0b0b0 }
+  .tabs label:has(:checked) { color: #ffd873; box-shadow: inset 0 2px #ffd873 }
+  aside [data-tab] { grid-row: 2; grid-column: 1; align-content: center; visibility: hidden }
+  body[data-tab=camera] [data-tab=camera], body[data-tab=lamp] [data-tab=lamp], body[data-tab=look] [data-tab=look], body[data-tab=draw] [data-tab=draw] { visibility: visible }
+  .camera { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; align-items: center }
+  .camera .range { grid-template-columns: 1fr }
+  .camera .range small { grid-column: 1; margin: 0 }
+  .light { grid-template-columns: 122px 1fr }
+  #dome { width: 122px }
+  .who { align-self: start }
+  .looks { align-self: end; gap: 6px }
+  /* 常用角度也排成一列 */
+  #angles { inset: auto 0 10px; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding: 0 14px; scrollbar-width: none; pointer-events: auto; touch-action: pan-x }
+  #angles > * { flex: none }
+  #angles .strong { order: -1 }
+}

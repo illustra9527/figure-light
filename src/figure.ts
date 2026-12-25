@@ -1,0 +1,237 @@
+// 人偶：讀零件、照姿勢擺好，做成 trace.wgsl 讀的一整個模型。
+// 姿勢是用選的，換姿勢時才算一次，所以顯示卡只要處理一個模型，拖鏡頭才會順
+import { add, between, both, dot, part, spin, sub, turned, unit, type Turn, type Vec } from './vec'
+
+/** 手勢：食指到小指各三個關節彎幾度；拇指往掌心、往小指、指節彎幾度 */
+const HANDS: Record<string, number[][]> = {
+  open: [[-4, 4, 2], [0, 4, 2], [0, 6, 3], [-2, 8, 4], [0, 0, 0]],
+  relax: [[14, 22, 12], [22, 28, 16], [28, 32, 18], [32, 36, 20], [12, 8, 10]],
+  fist: [[78, 98, 58], [82, 100, 60], [84, 100, 60], [84, 100, 60], [48, 52, 50]],
+}
+/** 手指的關節在全長的哪裡 */
+const KNUCKLES = [0, 0.42, 0.72], THUMB = [0, 0.5]
+
+export interface Pose {
+  id: string; name: string; group: string; hands: [string, string]; flow: string; seat?: boolean; air?: number; plant?: ('L' | 'R')[]
+  /** 強透視：對準哪裡、左右角度、上下角度、多遠 */
+  shot: [string, number, number, number]
+  bones: (Turn | 0)[]
+}
+interface Finger { k: number; way: Vec; long: number; axis: Vec; side: Vec }
+interface Part { name: string; bone: number; points: number; faces: number; nodes: number; along: Vec; from: Vec; finger?: Finger }
+interface Bone { name: string; up: number; pivot: Vec; rest: Turn }
+interface Look { parts: Part[]; rest: Float32Array; coarse: Uint32Array; edges: Uint32Array; fine: Uint32Array; nodes: Uint16Array }
+export interface Body { bones: Bone[]; body: Look; box: Look }
+export interface Seat { at: Vec; half: Vec }
+export interface Figure {
+  mesh: ArrayBuffer
+  low: Vec; high: Vec
+  /** 關節在哪裡，名稱同 Bone，再加上 crown 頭頂、toe.L、toe.R 腳尖 */
+  joints: Record<string, Vec>
+  /** 每塊零件往各個方向最突出的點，鏡頭用來框住整個人 */
+  points: Vec[]
+  seat?: Seat
+}
+
+/** 展開 public/figure/ 的檔案（tools/figure.mjs 產生），並先把每個三角形切成四個，輪廓才不會有稜角 */
+export function unpack(file: ArrayBuffer): Body {
+  const [text, points, faces, count] = new Uint32Array(file, 0, 4), meta = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 16, text)))
+  let from = 16 + text
+  const xyz = new Int16Array(file, from, points * 3); from += points * 6
+  const corner = new Uint16Array(file, from, faces * 3); from += faces * 6
+  const tree = new Uint16Array(file, from, count)
+  let p0 = 0, f0 = 0, n0 = 0
+  const look = (parts: Part[]): Look => {
+    const np = parts.reduce((s, p) => s + p.points, 0), nf = parts.reduce((s, p) => s + p.faces, 0), nn = parts.reduce((s, p) => s + p.nodes, 0)
+    const rest = new Float32Array(np * 3), coarse = new Uint32Array(nf * 3), fine = new Uint32Array(nf * 16), edges: number[] = [], made = new Map<number, number>()
+    for (let i = 0; i < np; i++) for (let k = 0; k < 3; k++) rest[i * 3 + k] = xyz[points * k + p0 + i] / 32768 + (k === 1 ? 0.9 : 0)
+    const middle = (a: number, b: number) => {
+      const key = Math.min(a, b) * 65536 + Math.max(a, b)
+      let n = made.get(key)
+      if (n === undefined) { n = np + edges.length / 2; edges.push(a, b); made.set(key, n) }
+      return n
+    }
+    let pp = 0, ff = 0
+    for (const part of parts) {
+      for (let t = ff; t < ff + part.faces; t++) {
+        const [a, b, c] = [0, 1, 2].map((k) => corner[faces * k + f0 + t] + pp), x = middle(a, b), y = middle(b, c), z = middle(c, a)
+        coarse.set([a, b, c], t * 3)
+        fine.set([a, x, z, 0, x, b, y, 0, z, y, c, 0, x, y, z, 0], t * 16)
+      }
+      pp += part.points; ff += part.faces
+    }
+    const nodes = tree.slice(n0, n0 + nn)
+    p0 += np; f0 += nf; n0 += nn
+    return { parts, rest, coarse, edges: new Uint32Array(edges), fine, nodes }
+  }
+  return { bones: meta.bones, body: look(meta.body), box: look(meta.box) }
+}
+
+const RAD = Math.PI / 180
+const ease = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }
+/** 沿著手指一節一節彎，關節附近平滑過去 */
+function bend(p: Vec, from: Vec, { k, way, long, axis, side }: Finger, shape: number[][]) {
+  let q = sub(p, from)
+  const u = dot(q, way) / long, turns = shape[k]
+  const at = (joint: number, axis: Vec, angle: number, soft = 0.07) => {
+    const w = ease(joint - soft, joint + soft, u + (joint ? 0 : 0.03)), c: Vec = [way[0] * long * joint, way[1] * long * joint, way[2] * long * joint]
+    if (w && angle) q = add(c, turned(spin(axis, angle * RAD * w), sub(q, c)))
+  }
+  if (k < 4) for (const j of [2, 1, 0]) at(KNUCKLES[j], axis, turns[j])
+  else { at(THUMB[1], side, turns[2]); at(0, side, turns[1]); at(0, axis, turns[0]) }
+  return add(from, q)
+}
+
+export function posed(body: Body, pose: Pose, kind: 'body' | 'box'): Figure {
+  const { bones } = body, { parts, rest, coarse, edges, fine, nodes } = body[kind], index = (name: string) => bones.findIndex((b) => b.name === name)
+  // 每塊骨頭的方向和位置
+  const turn = bones.map((b, i) => pose.bones[i] ? both(pose.bones[i] as Turn, b.rest) : undefined) as Turn[]
+  for (const s of ['.L', '.R']) turn[index('shoulder' + s)] = part(turn[index('chest')], turn[index('arm_upper' + s)], 0.45)
+  const place: Vec[] = []
+  bones.forEach((b, i) => { place[i] = b.up < 0 ? [0, 0, 0] : add(place[b.up], turned(turn[b.up], sub(b.pivot, bones[b.up].pivot))) })
+  if (pose.plant) plant(body, pose.plant, turn, place)
+
+  const nc = rest.length / 3, n = nc + edges.length / 2, P = new Float32Array(n * 3), N = new Float32Array(n * 3), cut = new Float32Array(n), mid = new Float32Array(n)
+  let i = 0
+  for (const p of parts) {
+    const { pivot, name } = bones[p.bone], q = turn[p.bone], o = place[p.bone], hand = p.finger && HANDS[pose.hands[name.endsWith('L') ? 0 : 1]], torso = !/\./.test(name)
+    for (const end = i + p.points; i < end; i++) {
+      const v: Vec = [rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]], w = add(o, turned(q, sub(hand ? bend(v, p.from, p.finger!, hand) : v, pivot)))
+      P.set(w, i * 3)
+      cut[i] = dot(sub(v, p.from), p.along)
+      mid[i] = torso ? v[0] * 20 : 99
+    }
+  }
+
+  // 站到地上，左右前後置中
+  const low: Vec = [Infinity, Infinity, Infinity], high: Vec = [-Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < nc * 3; i++) { const k = i % 3; if (P[i] < low[k]) low[k] = P[i]; if (P[i] > high[k]) high[k] = P[i] }
+  const move: Vec = [-(low[0] + high[0]) / 2, (pose.air ?? 0) - low[1], -(low[2] + high[2]) / 2]
+  for (let i = 0; i < nc * 3; i++) P[i] += move[i % 3]
+  const joints: Record<string, Vec> = {}
+  bones.forEach((b, i) => { joints[b.name] = add(place[i], move) })
+  const top = parts.find((p) => p.name === 'head')!, points: Vec[] = []
+
+  // 法線：每個頂點把周圍三角形的方向加起來
+  for (let t = 0; t < coarse.length; t += 3) {
+    const [a, b, c] = [coarse[t] * 3, coarse[t + 1] * 3, coarse[t + 2] * 3]
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2]
+    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx
+    for (const j of [a, b, c]) { N[j] += x; N[j + 1] += y; N[j + 2] += z }
+  }
+  const tidy = (j: number) => { const l = Math.hypot(N[j], N[j + 1], N[j + 2]) || 1; N[j] /= l; N[j + 1] /= l; N[j + 2] /= l }
+  for (let i = 0; i < nc; i++) tidy(i * 3)
+  // 每條邊的中點順著兩端的法線推到曲面上
+  for (let e = 0; e < edges.length / 2; e++) {
+    const a = edges[e * 2], b = edges[e * 2 + 1], j = (nc + e) * 3
+    let da = 0, db = 0
+    for (let k = 0; k < 3; k++) { const half = (P[b * 3 + k] - P[a * 3 + k]) / 2; da += half * N[a * 3 + k]; db -= half * N[b * 3 + k] }
+    for (let k = 0; k < 3; k++) { P[j + k] = (P[a * 3 + k] + P[b * 3 + k]) / 2 - (da * N[a * 3 + k] + db * N[b * 3 + k]) / 4; N[j + k] = N[a * 3 + k] + N[b * 3 + k] }
+    tidy(j)
+    cut[nc + e] = (cut[a] + cut[b]) / 2
+    mid[nc + e] = (mid[a] + mid[b]) / 2
+  }
+
+  // 每塊零件往各個方向最突出的點
+  let from = 0
+  const ways: Vec[] = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 1], [1, 1, -1], [1, -1, 1], [-1, 1, 1]].map((v) => unit(v as Vec))
+  for (const p of parts) {
+    const ends = new Set<number>()
+    for (const w of ways) {
+      let a = from, b = from, least = Infinity, most = -Infinity
+      for (let i = from; i < from + p.points; i++) { const d = P[i * 3] * w[0] + P[i * 3 + 1] * w[1] + P[i * 3 + 2] * w[2]; if (d < least) { least = d; a = i } if (d > most) { most = d; b = i } }
+      ends.add(a).add(b)
+    }
+    for (const i of ends) points.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]])
+    if (p === top) joints.crown = furthest(P, from, p.points, sub(joints.head, joints.neck))
+    if (/^foot/.test(p.name)) joints[p.name.replace('foot', 'toe')] = furthest(P, from, p.points, turned(turn[p.bone], [0, 0, 1]))
+    from += p.points
+  }
+  const seat = pose.seat ? sit(parts, P, joints.pelvis) : undefined
+
+  // 一格 16 位元組：標頭 1 格、每個頂點 2 格、每個三角形 1 格、每個包圍盒 2 格
+  const over = parts.length * 2, faceAt = 1 + n * 2, treeAt = faceAt + fine.length / 4
+  const out = new ArrayBuffer((treeAt + (over + nodes.length) * 2) * 16), f = new Float32Array(out), u = new Uint32Array(out), h = new Int16Array(out)
+  u.set([faceAt, treeAt])
+  for (let i = 0; i < n; i++) {
+    const o = 4 + i * 8, j = i * 3, l = Math.abs(N[j]) + Math.abs(N[j + 1]) + Math.abs(N[j + 2]), x = N[j] / l, y = N[j + 1] / l
+    f[o] = P[j]; f[o + 1] = P[j + 1]; f[o + 2] = P[j + 2]
+    const back = N[j + 2] < 0
+    h[(o + 3) * 2] = Math.round((back ? (1 - Math.abs(y)) * (x < 0 ? -1 : 1) : x) * 32767)
+    h[(o + 3) * 2 + 1] = Math.round((back ? (1 - Math.abs(x)) * (y < 0 ? -1 : 1) : y) * 32767)
+    f[o + 4] = cut[i]; f[o + 5] = mid[i]
+  }
+  u.set(fine, faceAt * 4)
+
+  // 每塊零件裡面怎麼分組是固定的，只要由下往上重算每個盒子；零件和零件之間再分組一次
+  const cell = (i: number) => (treeAt + i * 2) * 4
+  const cover = (to: number, a: number, b: number) => { for (let k = 0; k < 3; k++) { if (f[a + k] < f[to + k]) f[to + k] = f[a + k]; if (f[b + k] > f[to + 4 + k]) f[to + 4 + k] = f[b + k] } }
+  const clear = (o: number) => { for (let k = 0; k < 3; k++) { f[o + k] = Infinity; f[o + 4 + k] = -Infinity } }
+  const roots: number[] = []
+  let root = over, face = 0, base = 0
+  for (const p of parts) {
+    for (let i = p.nodes - 1; i >= 0; i--) {
+      const o = cell(root + i), v = nodes[base + i], leaf = v >= 32768
+      clear(o)
+      if (leaf) {
+        const t = (face + v - 32768) * 4
+        for (let j = t * 4; j < (t + 4) * 4; j++) if (j % 4 < 3) { const q = 4 + fine[j] * 8; cover(o, q, q) }
+        u[o + 3] = t; u[o + 7] = 4
+      } else { for (const c of [root + v, root + v + 1]) cover(o, cell(c), cell(c) + 4); u[o + 3] = root + v; u[o + 7] = 0 }
+    }
+    roots.push(root)
+    root += p.nodes; face += p.faces; base += p.nodes
+  }
+  let used = 1
+  const build = (at: number, list: number[]) => {
+    const o = cell(at)
+    if (list.length === 1) { const c = cell(list[0]); u.copyWithin(o, c, c + 8); return }
+    clear(o)
+    for (const r of list) cover(o, cell(r), cell(r) + 4)
+    const wide = [0, 1, 2].map((k) => f[o + 4 + k] - f[o + k]), k = wide.indexOf(Math.max(...wide)), middle = (r: number) => f[cell(r) + k] + f[cell(r) + 4 + k]
+    list.sort((a, b) => middle(a) - middle(b))
+    const pair = used, half = list.length >> 1
+    used += 2
+    u[o + 3] = pair; u[o + 7] = 0
+    build(pair, list.slice(0, half)); build(pair + 1, list.slice(half))
+  }
+  build(0, roots)
+  return { mesh: out, low: add(low, move), high: add(high, move), joints, points, seat }
+}
+
+/** 彎膝蓋，讓腳剛好踩到地面。地面是身體其他部分最低的地方 */
+function plant({ bones, body: { parts, rest } }: Body, feet: string[], turn: Turn[], place: Vec[]) {
+  const index = (name: string) => bones.findIndex((b) => b.name === name), low = (at: (bone: number) => boolean) => {
+    let i = 0, y = Infinity
+    for (const p of parts) for (const end = i + p.points; i < end; i++) if (at(p.bone)) y = Math.min(y, place[p.bone][1] + turned(turn[p.bone], sub([rest[i * 3], rest[i * 3 + 1], rest[i * 3 + 2]], bones[p.bone].pivot))[1])
+    return y
+  }
+  const planted = feet.map((s) => index('foot.' + s)), ground = low((b) => !planted.includes(b))
+  for (const [n, s] of feet.entries()) {
+    const foot = planted[n], hip = index('leg_upper.' + s), knee = index('leg_lower.' + s), H = place[hip], K = place[knee], A = place[foot]
+    const upper = sub(K, H), lower = sub(A, K), a = Math.hypot(...upper), b = Math.hypot(...lower), to = add(A, [0, ground - low((x) => x === foot), 0]), way = sub(to, H), d = Math.min(Math.hypot(...way), (a + b) * 0.998), u = unit(way)
+    // 膝蓋留在原本的那一側
+    const out = unit(sub(upper, u.map((v) => v * dot(upper, u)) as Vec)), along = (a * a - b * b + d * d) / (2 * d), side = Math.sqrt(Math.max(a * a - along * along, 0))
+    const knee2 = add(add(H, u, along), out, side), foot2 = add(H, u, d)
+    turn[hip] = both(between(upper, sub(knee2, H)), turn[hip])
+    turn[knee] = both(between(lower, sub(foot2, knee2)), turn[knee])
+    place[knee] = knee2
+    place[foot] = foot2
+  }
+}
+
+function furthest(P: Float32Array, from: number, count: number, way: Vec): Vec {
+  let best = -Infinity, at = from
+  for (let i = from; i < from + count; i++) { const d = P[i * 3] * way[0] + P[i * 3 + 1] * way[1] + P[i * 3 + 2] * way[2]; if (d > best) { best = d; at = i } }
+  return [P[at * 3], P[at * 3 + 1], P[at * 3 + 2]]
+}
+/** 屁股和大腿後側最低的地方就是方箱的高度 */
+function sit(parts: Part[], P: Float32Array, [x, , z]: Vec): Seat {
+  let from = 0, top = Infinity
+  for (const p of parts) {
+    if (p.name === 'pelvis' || /^leg_upper/.test(p.name)) for (let i = from; i < from + p.points; i++) if (Math.hypot(P[i * 3] - x, P[i * 3 + 2] - z) < 0.2) top = Math.min(top, P[i * 3 + 1])
+    from += p.points
+  }
+  return { at: [x, top / 2, z - 0.06], half: [0.24, top / 2, 0.22] }
+}
+

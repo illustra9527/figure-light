@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>人體構造觀察台｜360 度轉動人偶，練人體動態、透視與光影</title>
+  <meta name="description" content="給人體速寫用的免費線上人偶：16 個姿勢、男女兩種身形，鏡頭可以繞一圈、貼近到手腳變大，光線自由移動。附動態線、視平線、橫切線、方塊版和 30 秒連續速寫。電腦和手機都能用，不用註冊。">
+  <link rel="canonical" href="https://illustra9527.github.io/figure-light/">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_TW">
+  <meta property="og:site_name" content="人體構造觀察台">
+  <meta property="og:title" content="人體構造觀察台">
+  <meta property="og:description" content="轉動鏡頭和燈，看人體的動態、透視和明暗怎麼變。">
+  <meta property="og:url" content="https://illustra9527.github.io/figure-light/">
+  <meta property="og:image" content="https://illustra9527.github.io/figure-light/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="石膏色的人偶伸出右手，手掌離鏡頭很近，比頭還大">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "人體構造觀察台",
+    "url": "https://illustra9527.github.io/figure-light/",
+    "image": "https://illustra9527.github.io/figure-light/og.jpg",
+    "description": "給人體速寫用的線上人偶：選姿勢、轉動鏡頭、移動光源，觀察動態、透視縮短和明暗。",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "需要支援 WebGPU 的瀏覽器：新版 Chrome、Edge、Safari；iOS 26 以上，或 Android 12 以上配 Chrome",
+    "featureList": ["16 個站、坐、蹲、跪和動態姿勢", "男性和女性兩種身形", "鏡頭繞人偶 360 度，從貼地仰視到頭頂俯視", "把鏡頭貼近，練習強烈的透視縮短", "對準頭、胸、骨盆、手、膝蓋或腳", "移動光源的方向和高度，調整燈的大小", "把身體簡化成方塊", "顯示動態線、肩線、髖線、視平線和橫切線", "把明暗簡化成 5 階、3 階或剪影", "每 30 秒到 5 分鐘自動換姿勢的連續速寫", "1 到 150 分鐘的計時作畫", "用網址分享姿勢、角度和打光"],
+    "inLanguage": "zh-Hant-TW",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "TWD" }
+  }
+  </script>
+  <link rel="icon" href="data:,">
+</head>
+<body>
+  <main>
+    <canvas id="view" tabindex="0" role="application" aria-label="人偶。拖動或用方向鍵轉動鏡頭，滾輪或加減鍵改變遠近，點身體對準那個部位"></canvas>
+    <!--語言-->
+    <svg id="guides" aria-hidden="true"></svg>
+    <div id="angles" role="group" aria-label="常用角度">
+      <button data-angle="front">正面</button><button data-angle="turn">四分之三</button><button data-angle="side">側面</button><button data-angle="back">背面</button><button data-angle="low">仰視</button><button data-angle="high">俯視</button><button data-angle="shot" class="strong">強透視</button>
+      <label>對準<select id="look"><option value="">全身</option><option value="head">頭</option><option value="chest">胸</option><option value="pelvis">骨盆</option><option value="hand.R">右手</option><option value="hand.L">左手</option><option value="leg_lower.R">右膝</option><option value="leg_lower.L">左膝</option><option value="foot.R">右腳</option><option value="foot.L">左腳</option></select></label>
+    </div>
+    <div id="clock" role="timer"><span></span><b></b><button id="skip">下一個</button><button id="hold">暫停</button><button id="stop">結束</button></div>
+    <div id="curtain" class="on" role="status">
+      <svg viewBox="-44 -46 88 88" aria-hidden="true">
+        <g class="walker">
+          <g transform="translate(1.4 -20)"><g class="arm far"><path d="M0 0V11"/><g transform="translate(0 11)"><g class="fore"><path d="M0 0V11"/></g></g></g></g>
+          <g class="leg far"><path d="M0 0V15"/><g transform="translate(0 15)"><g class="shin"><path d="M0 0V15h5"/></g></g></g>
+          <path d="M0 0L1.5-22"/><circle cx="3" cy="-31.5" r="6.5"/>
+          <g class="leg"><path d="M0 0V15"/><g transform="translate(0 15)"><g class="shin"><path d="M0 0V15h5"/></g></g></g>
+          <g transform="translate(1.4 -20)"><g class="arm"><path d="M0 0V11"/><g transform="translate(0 11)"><g class="fore"><path d="M0 0V11"/></g></g></g></g>
+        </g>
+        <path class="ground" d="M-42 33H42"/>
+      </svg>
+      <p>人偶準備中</p>
+    </div>
+    <div id="message" class="note" role="alert" hidden><p></p><a href="guide/">看圖文版的人體練習方法</a></div>
+    <noscript><div class="note"><p>人體構造觀察台有 16 個姿勢、男女兩種身形的人偶，可以轉動鏡頭、貼近看透視縮短、移動光源，也可以顯示動態線、肩線、髖線、視平線和橫切線，或換成方塊版。使用前請開啟 JavaScript。</p><a href="guide/">看圖文版的人體練習方法</a></div></noscript>
+  </main>
+  <aside id="panel">
+    <header><h1>人體構造觀察台</h1><a href="guide/">怎麼練</a></header>
+    <div class="who" data-tab="look">
+      <fieldset class="segment" aria-label="身形"><label><input type="radio" name="sex" value="male" checked>男性</label><label><input type="radio" name="sex" value="female">女性</label></fieldset>
+      <fieldset class="segment" aria-label="身體"><label><input type="radio" name="kind" value="body" checked>人偶</label><label><input type="radio" name="kind" value="box">方塊</label></fieldset>
+    </div>
+    <div class="poses">
+      <fieldset id="poses" aria-label="姿勢"></fieldset>
+      <p><output id="pose-name"></output><button id="random">隨機換一個</button></p>
+    </div>
+    <fieldset class="tabs" aria-label="設定">
+      <label><input type="radio" name="tab" value="camera" checked>鏡頭</label><label><input type="radio" name="tab" value="lamp">燈</label><label><input type="radio" name="tab" value="look">看法</label><label><input type="radio" name="tab" value="draw">練習</label>
+    </fieldset>
+    <div class="camera" data-tab="camera">
+      <svg id="side" viewBox="0 0 284 114" role="img" aria-label="從旁邊看鏡頭的高低和遠近，可以拖動鏡頭"></svg>
+      <label class="range"><span>遠近</span><input id="far" type="range" min="0" max="1" step="0.005" aria-label="鏡頭遠近"><small><span>貼近，變形大</span><span>退遠，變形小</span></small></label>
+    </div>
+    <div class="light" data-tab="lamp">
+      <div id="dome" tabindex="0" role="application" aria-label="光源位置，從上方往下看，下方是你這一側。用方向鍵移動"><div id="lamp"></div></div>
+      <label class="range"><span>燈的大小</span><input id="size" type="range" min="0" max="1" step="0.01" value="0.45"></label>
+      <label class="range"><span>燈的高度</span><input id="high" type="range" min="8" max="85" step="1"></label>
+    </div>
+    <div class="looks" data-tab="look">
+      <fieldset class="segment many">
+        <legend>輔助線</legend>
+        <label><input type="checkbox" name="line" value="eye" checked>視平線</label>
+        <label><input type="checkbox" name="line" value="tilt" checked>肩髖線</label>
+        <label><input type="checkbox" name="line" value="flow">動態線</label>
+        <label><input type="checkbox" name="line" value="cut">橫切線</label>
+      </fieldset>
+      <fieldset class="segment">
+        <legend>明度</legend>
+        <label><input type="radio" name="levels" value="0" checked>不分</label>
+        <label><input type="radio" name="levels" value="5">5 階</label>
+        <label><input type="radio" name="levels" value="3">3 階</label>
+        <label><input type="radio" name="levels" value="1">剪影</label>
+      </fieldset>
+    </div>
+    <div class="actions" data-tab="draw">
+      <button id="quick" class="strong"><span>連續速寫</span><small>時間到自動換姿勢</small></button>
+      <button id="draw"><span>計時作畫</span><small>1～150 分鐘</small></button>
+      <button id="share" aria-live="polite"><span>分享這個畫面</span><small>姿勢、角度和打光都在網址裡</small></button>
+    </div>
+  </aside>
+  <dialog id="pace" aria-labelledby="pace-title">
+    <form method="dialog">
+      <h2 id="pace-title">連續速寫</h2>
+      <p>每隔一段時間自動換姿勢、角度和打光。身形、方塊和輔助線照你現在的設定。</p>
+      <button value="0.5">30 秒</button><button value="1">1 分</button><button value="2">2 分</button><button value="5">5 分</button>
+      <button value="" class="plain">取消</button>
+    </form>
+  </dialog>
+  <dialog id="timer" aria-labelledby="timer-title">
+    <form method="dialog">
+      <h2 id="timer-title">計時作畫</h2>
+      <p>開始後會固定目前的畫面、收起面板，螢幕不會自動關閉。時間到會響三聲。</p>
+      <button value="5">5 分</button><button value="15">15 分</button><button value="30">30 分</button><button value="60">60 分</button><button value="150">150 分</button>
+    </form>
+    <form method="dialog" class="custom">
+      <label for="slide">自訂</label>
+      <input id="slide" type="range" min="1" max="150" value="20" aria-label="用拉桿選分鐘">
+      <input id="minutes" type="number" inputmode="numeric" min="1" max="150" step="1" value="20" required aria-label="輸入分鐘，1 到 150">分
+      <button id="begin" value="20" class="strong">開始</button>
+      <button value="" class="plain" formnovalidate>取消</button>
+    </form>
+  </dialog>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
