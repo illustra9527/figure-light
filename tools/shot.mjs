@@ -281,7 +281,8 @@ for (const [lang, other] of [['en', '日本語'], ['ja', 'English']]) {
   check(lang, !left.size && tight && kept, '漏翻', [...left].join('、') || '無', '版面', tight ? '沒有超出' : '超出', '切換語言', kept ? '設定還在' : '設定不見了')
 }
 
-// 教學頁：三種語言的電腦和手機版都不能左右超出、圖都要載入；開關、拉桿、拖動對照都有反應；按鈕連回同一種語言的觀察台
+// 教學頁：三種語言的電腦和手機版都不能左右超出、圖都要載入；開關、拉桿、拖動對照都有反應；按鈕連回同一種語言的觀察台，最後一區連到同一種語言的光影觀察台
+const SKETCH = 'https://illustra9527.github.io/sketch-light/'
 for (const lang of ['', 'en/', 'ja/']) for (const [name, options] of [['電腦', { viewport: { width: 1440, height: 900 } }], ['手機', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
   const g = await (await browser.newContext(options)).newPage()
   g.on('pageerror', (e) => errors.push(String(e)))
@@ -296,8 +297,8 @@ for (const lang of ['', 'en/', 'ja/']) for (const [name, options] of [['電腦',
   await box.scrollIntoViewIfNeeded()
   await box.click({ position: { x: 60, y: 60 } })
   await g.waitForTimeout(400)
-  const [line, near, cut, home] = await g.evaluate(() => [getComputedStyle(document.querySelector('.strip img + img')).opacity, document.querySelector('#frames .on').getAttribute('src') + document.querySelector('#say .on').textContent, parseFloat(document.querySelector('.compare').style.getPropertyValue('--p')), document.querySelector('.go').href])
-  check(`教學頁 ${lang || 'zh'} ${name}`, loaded && fits && !left.length && line === '1' && near.includes('near-6') && near.includes('35') && cut < 20 && home === url + lang, fits ? '' : '左右超出', left.join('、'), near)
+  const [line, near, cut, home, sister] = await g.evaluate(() => [getComputedStyle(document.querySelector('.strip img + img')).opacity, document.querySelector('#frames .on').getAttribute('src') + document.querySelector('#say .on').textContent, parseFloat(document.querySelector('.compare').style.getPropertyValue('--p')), document.querySelector('.go').href, [...document.querySelectorAll('.next a')].map((a) => a.href).join()])
+  check(`教學頁 ${lang || 'zh'} ${name}`, loaded && fits && !left.length && line === '1' && near.includes('near-6') && near.includes('35') && cut < 20 && home === url + lang && sister === `${SKETCH}${lang},${SKETCH}${lang}guide/`, fits ? '' : '左右超出', left.join('、'), near)
   await g.screenshot({ path: `${OUT}/教學-${lang.slice(0, 2) || 'zh'}-${name}.png`, fullPage: true })
   await g.close()
 }

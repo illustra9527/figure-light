@@ -1,6 +1,6 @@
 {
   "人體速寫怎麼練？動態線、方塊化與透視縮短圖解": "How to practice figure drawing: action line, boxes and foreshortening",
-  "用同一尊人偶說明人體速寫的練法：動態線怎麼抓、肩線和髖線為什麼不平行、身體怎麼拆成方塊、手腳朝著你時怎麼畫透視縮短、仰視俯視差在哪裡、手要從哪裡開始畫，附一份 30 分鐘的練習菜單。": "An illustrated guide to figure drawing practice: finding the action line, why shoulders and hips tilt differently, breaking the body into boxes, drawing foreshortened arms and legs, high and low eye levels, where to start with hands, plus a 30-minute practice plan.",
+  "用同一尊人偶說明人體速寫的練法：動態線怎麼抓、肩線和髖線為什麼不平行、身體怎麼拆成方塊、手腳朝著你時怎麼畫透視縮短、仰視俯視差在哪裡、手要從哪裡開始畫，附一份 30 分鐘的練習菜單。": "How to practice figure drawing, with pictures: action lines, shoulder and hip tilt, boxes, foreshortening, eye level and hands, plus a 30-minute plan.",
   "動態線、肩線髖線、方塊、透視縮短和視平線，每一項都有圖可以對照，附 30 分鐘練習菜單。": "Action line, shoulder and hip tilt, boxes, foreshortening and eye level, each with pictures to compare, plus a 30-minute practice plan.",
   "用同一尊人偶說明人體速寫的練法：動態線、肩線和髖線、方塊化、透視縮短、視平線、橫切線、大塊明暗和手，附 30 分鐘練習菜單。": "Figure drawing practice explained with one mannequin: action line, shoulder and hip lines, boxes, foreshortening, eye level, contour lines, simple values and hands, plus a 30-minute plan.",
   "30 秒畫不完怎麼辦？": "What if I can’t finish in 30 seconds?",
@@ -112,8 +112,16 @@
   "改用「計時作畫」，選「強透視」的角度，比好手腳大小，再塗上三階明暗。": "Switch to Timer and pick the Foreshorten angle. Compare the sizes of hands and feet, then add three values.",
   "打開觀察台": "Open Figure Light",
   "常見問題": "Common questions",
+  "手機和平板可以用嗎？": "Does it work on phones and tablets?",
+  "可以，免費，也不用註冊。iPhone 和 iPad 要 iOS 26 以上，Android 要 12 以上並使用 Chrome，電腦用新版的 Chrome、Edge 或 Safari。": "Yes. It is free and needs no account. iPhone and iPad need iOS 26 or later, Android needs version 12 or later with Chrome, and computers need a current Chrome, Edge or Safari.",
+  "照著畫的圖可以發表嗎？": "Can I publish what I draw from it?",
+  "可以，要商用也行，不用標出處。人偶和手的模型是 CC0，姿勢資料也可以自由使用，畫出來的圖是你的。": "Yes, commercial work included, and no credit is needed. The mannequin and hand models are CC0, the pose data is free to use, and the drawing is yours.",
+  "木桌上的梨子、酒瓶、蘋果、水壺和檸檬，光從左前方照過來": "A pear, a wine bottle, an apple, a jug and a lemon on a wooden table, lit from the front left",
+  "想多練光影？": "Want more practice with light?",
+  "素描光影觀察台有石膏、水果、酒杯和布褶，一樣可以轉動燈光、標出五大調、計時作畫。": "Sketch Light has plaster shapes, fruit, glasses and drapery. You can move the light, label the shading and draw against a timer there too.",
+  "打開素描光影觀察台": "Open Sketch Light",
+  "看素描光影的圖解": "Read the light and shadow guide",
   "圖都由觀察台算出來。姿勢取自真人的動作捕捉，身體是簡化過的人偶。": "All pictures were rendered in Figure Light. The poses come from motion capture of real people; the bodies are simplified mannequins.",
-  "觀察台免費，不用註冊。需要新版的 Chrome、Edge 或 Safari；iPhone、iPad 要 iOS 26 以上，Android 要 12 以上並使用 Chrome。": "Figure Light is free and needs no account. It runs in a current Chrome, Edge or Safari. iPhone and iPad need iOS 26 or later; Android needs version 12 or later with Chrome.",
   "對網站有任何問題請至": "Found a problem with this site? Please use GitHub",
   "新增": "to report it."
 }

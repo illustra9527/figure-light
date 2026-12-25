@@ -14,6 +14,9 @@
   <meta property="og:description" content="動態線、肩線髖線、方塊、透視縮短和視平線，每一項都有圖可以對照，附 30 分鐘練習菜單。">
   <meta property="og:url" content="https://illustra9527.github.io/figure-light/guide/">
   <meta property="og:image" content="https://illustra9527.github.io/figure-light/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="石膏色的人偶伸出右手，手掌離鏡頭很近，比頭還大">
   <meta name="twitter:card" content="summary_large_image">
   <script type="application/ld+json">
   {
@@ -22,7 +25,7 @@
     "headline": "人體速寫怎麼練？動態線、方塊化與透視縮短圖解",
     "description": "用同一尊人偶說明人體速寫的練法：動態線、肩線和髖線、方塊化、透視縮短、視平線、橫切線、大塊明暗和手，附 30 分鐘練習菜單。",
     "image": ["https://illustra9527.github.io/figure-light/guide/hero.webp", "https://illustra9527.github.io/figure-light/og.jpg"],
-    "datePublished": "2026-12-25",
+    "datePublished": "2026-12-26",
     "inLanguage": "zh-Hant-TW",
     "author": { "@type": "Person", "name": "illustra9527", "url": "https://github.com/illustra9527" },
     "mainEntityOfPage": "https://illustra9527.github.io/figure-light/guide/"
@@ -37,7 +40,9 @@
       { "@type": "Question", "name": "30 秒畫不完怎麼辦？", "acceptedAnswer": { "@type": "Answer", "text": "畫不完很正常。30 秒只夠畫一條動態線，加上頭和軀幹的位置。手指和五官都先不管，時間到就換下一個。" } },
       { "@type": "Question", "name": "要先背骨頭和肌肉嗎？", "acceptedAnswer": { "@type": "Answer", "text": "不用。先練動態和方塊，畫到哪裡卡住，再去查那個部位的骨頭和肌肉，比較記得住。" } },
       { "@type": "Question", "name": "手和腳老是畫太小怎麼辦？", "acceptedAnswer": { "@type": "Answer", "text": "拿身體其他地方來比。手打開大約從下巴蓋到髮際線，腳掌的長度大約等於手肘到手腕。" } },
-      { "@type": "Question", "name": "畫人偶和畫真人差在哪裡？", "acceptedAnswer": { "@type": "Answer", "text": "人偶沒有衣服、皮膚和表情，適合練動態、透視和大塊明暗。肌肉怎麼鼓起來、重量怎麼壓在腳上，還是要畫真人才學得到。" } }
+      { "@type": "Question", "name": "畫人偶和畫真人差在哪裡？", "acceptedAnswer": { "@type": "Answer", "text": "人偶沒有衣服、皮膚和表情，適合練動態、透視和大塊明暗。肌肉怎麼鼓起來、重量怎麼壓在腳上，還是要畫真人才學得到。" } },
+      { "@type": "Question", "name": "手機和平板可以用嗎？", "acceptedAnswer": { "@type": "Answer", "text": "可以，免費，也不用註冊。iPhone 和 iPad 要 iOS 26 以上，Android 要 12 以上並使用 Chrome，電腦用新版的 Chrome、Edge 或 Safari。" } },
+      { "@type": "Question", "name": "照著畫的圖可以發表嗎？", "acceptedAnswer": { "@type": "Answer", "text": "可以，要商用也行，不用標出處。人偶和手的模型是 CC0，姿勢資料也可以自由使用，畫出來的圖是你的。" } }
     ]
   }
   </script>
@@ -159,6 +164,11 @@
     .faq { display: grid; grid-template-columns: 1fr 1fr; gap: 36px clamp(28px, 5vw, 80px) }
     .faq h2 { grid-column: 1 / -1; margin: 0 }
     .faq h3 { margin-bottom: 6px; font-size: 20px; line-height: 1.5; color: #fff }
+    /* 最後：連到另一個觀察台，字放在圖左邊的空位 */
+    .next { position: relative }
+    .next img { height: clamp(400px, 42vw, 92svh); object-position: 50% 30% }
+    .next div { position: absolute; left: var(--edge); top: clamp(28px, 4.5vw, 72px); width: min(34vw, 420px) }
+    .next a { display: block; width: fit-content; margin-top: 12px }
     footer { margin-top: clamp(72px, 9vw, 120px); padding-bottom: 56px; font-size: 14px; color: #a9a9a6 }
     footer p { max-width: none }
 
@@ -187,6 +197,8 @@
       .menu li:nth-child(n + 3) { padding-block: 34px }
       .menu li span { padding-top: 8px }
       .faq { grid-template-columns: 1fr }
+      .next img { height: 280px; object-position: 84% 50% }
+      .next div { position: static; width: auto; padding: 28px var(--side) 0 }
     }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
   </style>
@@ -347,11 +359,22 @@
       <div><h3>要先背骨頭和肌肉嗎？</h3><p>不用。先練動態和方塊，畫到哪裡卡住，再去查那個部位的骨頭和肌肉，比較記得住。</p></div>
       <div><h3>手和腳老是畫太小怎麼辦？</h3><p>拿身體其他地方來比。手打開大約從下巴蓋到髮際線，腳掌的長度大約等於手肘到手腕。</p></div>
       <div><h3>畫人偶和畫真人差在哪裡？</h3><p>人偶沒有衣服、皮膚和表情，適合練動態、透視和大塊明暗。肌肉怎麼鼓起來、重量怎麼壓在腳上，還是要畫真人才學得到。</p></div>
+      <div><h3>手機和平板可以用嗎？</h3><p>可以，免費，也不用註冊。iPhone 和 iPad 要 iOS 26 以上，Android 要 12 以上並使用 Chrome，電腦用新版的 Chrome、Edge 或 Safari。</p></div>
+      <div><h3>照著畫的圖可以發表嗎？</h3><p>可以，要商用也行，不用標出處。人偶和手的模型是 CC0，姿勢資料也可以自由使用，畫出來的圖是你的。</p></div>
+    </section>
+
+    <section class="next">
+      <img src="still-life.webp" width="1800" height="830" loading="lazy" alt="木桌上的梨子、酒瓶、蘋果、水壺和檸檬，光從左前方照過來">
+      <div>
+        <h2>想多練光影？</h2>
+        <p>素描光影觀察台有石膏、水果、酒杯和布褶，一樣可以轉動燈光、標出五大調、計時作畫。</p>
+        <a href="https://illustra9527.github.io/sketch-light/">打開素描光影觀察台</a>
+        <a href="https://illustra9527.github.io/sketch-light/guide/">看素描光影的圖解</a>
+      </div>
     </section>
   </main>
   <footer class="wrap">
     <p>圖都由觀察台算出來。姿勢取自真人的動作捕捉，身體是簡化過的人偶。</p>
-    <p>觀察台免費，不用註冊。需要新版的 Chrome、Edge 或 Safari；iPhone、iPad 要 iOS 26 以上，Android 要 12 以上並使用 Chrome。</p>
     <p>對網站有任何問題請至 <a href="https://github.com/illustra9527/figure-light/issues">issues</a> 新增</p>
     <p><a href="https://github.com/illustra9527/figure-light">GitHub</a></p>
   </footer>
