@@ -1,6 +1,6 @@
 // 產生網站用的圖，全部由觀察台自己算出來
 // 用法：node tools/images.mjs [poses|guide|og]（要先有 public/figure/ 和 src/poses.json；不寫就全部重做）
-//   poses  姿勢縮圖 public/pose-male.webp、pose-female.webp：兩種身形各 16 格，排成 4×4
+//   poses  姿勢縮圖 public/pose-male.webp、pose-female.webp：兩種身形各 16 格，排成 4×4；pose-hand.webp：右手 12 格，排成 4×3
 //   guide  教學頁的圖 public/guide/*.webp
 //   og     分享縮圖 public/og.jpg
 import { chromium } from 'playwright-core'
@@ -41,6 +41,8 @@ const save = (file, data) => { writeFileSync(file, Buffer.from(data, 'base64'));
 
 /** 網址設定：姿勢、身形、左右角度、上下角度、遠近，其他照預設 */
 const at = (pose, sex, a, u, f, { kind = 'body', look = '', line = '', lamp = -45, high = 42, levels = 0 } = {}) => `pose=${pose}&sex=${sex}&kind=${kind}&look=${look}&line=${line}&levels=${levels}&a=${a}&u=${u}&f=${f}&la=${a + lamp}&lu=${high}&ls=0.4`
+/** 手的網址設定：手勢、左右角度、上下角度、遠近 */
+const hold = (grip, a, u, f, { kind = 'body', line = '' } = {}) => `part=hand&grip=${grip}&side=right&kind=${kind}&look=&line=${line}&a=${a}&u=${u}&f=${f}&la=${a - 45}&lu=42&ls=0.4`
 const STRONG = ['halt', 'male', -10, 0, 0.4, { look: 'hand.R', high: 38 }]
 
 if (want('poses')) for (const sex of ['male', 'female']) {
@@ -48,13 +50,18 @@ if (want('poses')) for (const sex of ['male', 'female']) {
   for (const p of JSON.parse(readFileSync('src/poses.json', 'utf8'))) shots.push(await shoot(`pose=${p.id}&sex=${sex}&kind=body&look=&line=&a=${p.around}&u=6&f=4.5&la=${p.around - 40}&lu=42&ls=0.45`))
   save(`public/pose-${sex}.webp`, await sheet(shots, 4, 160, 129))
 }
+if (want('poses')) {
+  const shots = []
+  for (const g of JSON.parse(readFileSync('src/hands.json', 'utf8'))) shots.push(await shoot(`part=hand&grip=${g.id}&side=right&kind=body&look=&line=&a=${g.around}&u=10&f=3.2&la=${g.around - 40}&lu=42&ls=0.45`, [260, 286]))
+  save('public/pose-hand.webp', await sheet(shots, 4, 160, 176))
+}
 
 if (want('og')) save('public/og.jpg', await sheet([await shoot(at(...STRONG), [1200, 630])], 1, 1200, 630, { type: 'jpeg', quality: 0.86 }))
 
 if (want('guide')) {
   mkdirSync('public/guide', { recursive: true })
-  /** size：畫面大小；out：輸出的寬 */
-  const one = async (name, view, size, out, crop = [0, 0, 1, 1]) => save(`public/guide/${name}.webp`, await sheet([await shoot(at(...view), size)], 1, out, Math.round(out * size[1] * crop[3] / size[0] / crop[2]), { crop }))
+  /** view：at() 的參數，或 hold() 的結果；size：畫面大小；out：輸出的寬 */
+  const one = async (name, view, size, out, crop = [0, 0, 1, 1]) => save(`public/guide/${name}.webp`, await sheet([await shoot(typeof view === 'string' ? view : at(...view), size)], 1, out, Math.round(out * size[1] * crop[3] / size[0] / crop[2]), { crop }))
   // 開頭：右邊裁掉一段，人偏右，左邊留給標題
   await one('hero', STRONG, [1500, 750], 1800, [0, 0, 0.84, 1])
   // 動態線：有線和沒線各一張，按鈕切換
@@ -68,6 +75,9 @@ if (want('guide')) {
   await one('cut', ['ground', 'female', -30, 8, 0.5, { look: 'foot.R', line: 'cut' }], [1500, 750], 1800, [0.16, 0, 0.84, 1])
   for (const levels of [0, 3]) await one('tone-' + levels, ['chin', 'male', -35, 6, 3.5, { levels, lamp: -60 }], [800, 760], 1200)
   for (const sex of ['male', 'female']) await one(sex, ['akimbo', sex, 0, 2, 6, { line: 'tilt' }], [400, 532], 800)
+  // 手：手背和手心一樣遠，指節弧線可以互相對照
+  for (const [name, a] of [['back', 180], ['palm', 0]]) await one('hand-' + name, hold('open', a, 4, 6, { line: 'tilt' }), [400, 532], 800)
+  await one('hand-box', hold('reach', 130, 14, 3.2, { kind: 'box' }), [1000, 640], 1500)
 }
 await browser.close()
 await server.close()

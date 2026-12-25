@@ -1,0 +1,14 @@
+[
+  {"id":"open","name":"張開","around":10,"shot":["middle",20,34,0.75]},
+  {"id":"relax","name":"放鬆","around":60,"shot":["middle",30,25,0.45]},
+  {"id":"fist","name":"握拳","around":20,"shot":["middle",10,15,0.45]},
+  {"id":"point","name":"指","around":30,"shot":["index",30,42,0.55]},
+  {"id":"pinch","name":"捏","around":70,"shot":["index",45,20,0.45]},
+  {"id":"grip","name":"抓圓柱","around":-45,"shot":["index",-55,28,0.5]},
+  {"id":"pen","name":"握筆","around":-15,"shot":["index",-30,25,0.45]},
+  {"id":"thumb","name":"比讚","around":-45,"shot":["thumb",-50,14,0.6]},
+  {"id":"vee","name":"V","around":10,"shot":["middle",5,34,0.6]},
+  {"id":"ok","name":"OK","around":-30,"shot":["index",-25,18,0.45]},
+  {"id":"reach","name":"伸向你","around":5,"shot":["middle",8,12,0.55]},
+  {"id":"rest","name":"搭在桌上","around":30,"shot":["middle",12,16,0.45]}
+]

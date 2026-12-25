@@ -78,6 +78,8 @@ for (const [button, dialog, many] of [['quick', 'pace', true], ['draw', 'timer',
   ask.addEventListener('close', () => {
     const chosen = Number(ask.returnValue)
     if (!chosen) return
+    // 猜題的面板會擋住畫面
+    if (document.querySelector('[name=tones][value=quiz]:checked')) document.querySelector<HTMLInputElement>('[name=tones][value=off]')!.click()
     sound ??= new AudioContext()        // 要在按下按鈕時建立，瀏覽器才准之後出聲
     document.body.classList.add('drawing')
     clock.classList.remove('over')

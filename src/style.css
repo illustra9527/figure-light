@@ -1,7 +1,7 @@
 :root { color-scheme: dark; font: 15px/1.5 system-ui, 'PingFang TC', 'Noto Sans TC', sans-serif; color: #e4e4e4; background: #2b2b2b }
 :root:lang(ja) { font-family: system-ui, 'Hiragino Sans', 'Noto Sans JP', sans-serif }
 * { box-sizing: border-box }
-[hidden] { display: none !important }
+[hidden], [data-part=body] .of-hand, [data-part=hand] .of-body { display: none !important }
 body { margin: 0; height: 100dvh; display: grid; grid-template-columns: 1fr 324px; overflow: hidden }
 main { position: relative; min-width: 0; min-height: 0 }
 #view { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab }
@@ -26,6 +26,24 @@ button, select { font: inherit; color: inherit; padding: 6px 0; border: 1px soli
 #guides .flow { stroke: #ffd873; stroke-width: 3 }
 #guides .eye { stroke: #7cc4f5; stroke-width: 1.8; stroke-dasharray: 10 7; stroke-linecap: butt }
 #guides text { fill: #fff; stroke: #1d1d1dd0; stroke-width: 4; paint-order: stroke; font-size: 14px; font-variant-numeric: tabular-nums }
+
+/* 五大調的名字和猜題 */
+#tags, #ring { position: absolute; left: 0; top: 0; pointer-events: none }
+#tags div { position: absolute }
+#tags div::before { content: ''; position: absolute; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #1d1d1d; border: 2px solid var(--hue) }
+#tags span { position: absolute; left: 10px; top: var(--y, -11px); padding: 0 7px; border-radius: 4px; background: var(--hue); color: #1d1d1d; font-size: 14px; line-height: 22px; white-space: nowrap }
+#tags .left span { left: auto; right: 10px }
+#ring::before { content: ''; position: absolute; width: 28px; height: 28px; margin: -14px; border-radius: 50%; border: 2.5px solid #fff; box-shadow: 0 0 0 1.5px #1d1d1d, inset 0 0 0 1.5px #1d1d1d; background: radial-gradient(#fff 2px, #1d1d1d 2.5px 3.5px, transparent 4px) }
+#quiz { position: absolute; inset: auto 0 12px; margin: auto; width: min(480px, 100% - 20px); display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; padding: 10px 12px; border-radius: 8px; background: #1d1d1de8 }
+#quiz p { margin: 0; min-height: 3em; align-content: center }
+#quiz small { font-size: 13px; color: #b0b0b0 }
+#quiz div { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr 1.9fr 1fr 1fr; gap: 6px }
+#next { padding: 6px 12px; background: #ffd873; border-color: #ffd873; color: #1d1d1d }
+#quiz div button { box-shadow: inset 0 -4px var(--hue) }
+#quiz div button:disabled { cursor: default; color: #a0a0a0 }
+#quiz div button.yes:disabled { background: var(--hue); color: #1d1d1d }
+#quiz div .no { text-decoration: line-through }
+[data-tones=quiz] #angles { display: none }
 
 /* 常用角度：疊在畫面下緣 */
 #angles { position: absolute; inset: auto 12px 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; pointer-events: none }
@@ -100,12 +118,16 @@ input[type=range] { width: 100%; min-width: 0; height: 24px; margin: 0; accent-c
 .segment label:first-of-type { border-radius: 6px 0 0 6px }
 .segment label:last-of-type { border-radius: 0 6px 6px 0 }
 .segment label:has(:checked) { background: #e4e4e4; color: #1d1d1d }
+.many label { flex: 1 1 auto }
 .many label:has(:checked) + label:has(:checked) { border-left: 1px solid #999; margin-left: -1px }
-.who { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.who { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
 
-#poses { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px }
-#poses label { position: relative; aspect-ratio: 67 / 54; border-radius: 6px; background-size: 400% 400% }
-#poses label:has(:checked) { box-shadow: 0 0 0 2px #ffd873 }
+:is(#poses, #grips) { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px }
+:is(#poses, #grips) label { position: relative; aspect-ratio: 67 / 54; border-radius: 6px; background-size: 400% 400% }
+:is(#poses, #grips) label:has(:checked) { box-shadow: 0 0 0 2px #ffd873 }
+/* 手是直的，三列剛好和四列的姿勢一樣高；左手把圖翻過來 */
+#grips label { aspect-ratio: 10 / 11; background-size: 400% 300% }
+[data-side=left] #grips label { transform: scaleX(-1) }
 .poses p { display: flex; justify-content: space-between; margin: 5px 0 0; font-size: 14px }
 .poses button { padding: 0; border: 0; background: none; color: #ffd873; text-decoration: underline; text-underline-offset: 3px }
 .tabs { display: none }
@@ -128,11 +150,10 @@ input[type=range] { width: 100%; min-width: 0; height: 24px; margin: 0; accent-c
 #lamp { z-index: 1; position: absolute; width: 18px; height: 18px; margin: -9px; border-radius: 50%; background: #ffd873; box-shadow: 0 0 0 3px #232323 }
 
 .looks { display: grid; gap: 8px }
-.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
 .actions button { display: grid; padding: 4px 0; line-height: 1.4 }
 .actions small { font-size: 12px; color: #c4c4c4 }
 .actions .strong small { color: #5a4a1c }
-#share { grid-column: 1 / -1 }
 
 /* 英文和日文的字比較長 */
 :root:is(:lang(en), :lang(ja)) {
@@ -142,6 +163,8 @@ input[type=range] { width: 100%; min-width: 0; height: 24px; margin: 0; accent-c
   .range small { font-size: 11px }
   .light .range { grid-template-columns: 1fr }
   .light .range > span { font-size: 13px; line-height: 1.2 }
+  #quiz div { display: flex; flex-wrap: wrap }
+  #quiz div button { flex: 1 1 auto; padding-inline: 8px; font-size: 14px }
 }
 
 @media (max-aspect-ratio: 1) {
@@ -153,8 +176,8 @@ input[type=range] { width: 100%; min-width: 0; height: 24px; margin: 0; accent-c
   header a { padding: 6px 0; margin: -6px 0; pointer-events: auto }
   .langs { top: calc(38px + env(safe-area-inset-top)) }
   /* 姿勢排成一列，左右滑動 */
-  #poses { display: flex; gap: 8px; overflow-x: auto; margin: 0 -14px; padding: 2px 14px; scrollbar-width: none }
-  #poses label { flex: none; width: 78px }
+  :is(#poses, #grips) { display: flex; gap: 8px; overflow-x: auto; margin: 0 -14px; padding: 2px 14px; scrollbar-width: none }
+  :is(#poses, #grips) label { flex: none; height: 63px }
   .poses p { margin-top: 3px }
   /* 四組設定輪流顯示，疊在同一格，切換時畫面才不會忽大忽小 */
   .tabs { display: flex; order: 9; margin: 0 -14px; border-top: 1px solid #484848 }
@@ -167,8 +190,13 @@ input[type=range] { width: 100%; min-width: 0; height: 24px; margin: 0; accent-c
   .camera .range small { grid-column: 1; margin: 0 }
   .light { grid-template-columns: 122px 1fr }
   #dome { width: 122px }
-  .who { align-self: start }
-  .looks { align-self: end; gap: 6px }
+  /* 換身體或手也放在畫面上，不管在哪個分頁都按得到 */
+  .who { align-self: start; grid-template-columns: 1fr 1fr }
+  .who .part { position: fixed; z-index: 1; top: calc(38px + env(safe-area-inset-top)); left: 14px; visibility: visible; background: #1d1d1dc0; border-radius: 6px }
+  .part label { min-width: 54px; font-size: 14px }
+  :is(.who, .looks) label { padding-block: 3px }
+  .looks legend { top: 4px }
+  .looks { align-self: end; gap: 6px; padding-top: 37px }
   /* 常用角度也排成一列 */
   #angles { inset: auto 0 10px; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; padding: 0 14px; scrollbar-width: none; pointer-events: auto; touch-action: pan-x }
   #angles > * { flex: none }

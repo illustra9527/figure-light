@@ -1,5 +1,5 @@
 // 鏡頭：繞著身體的某個部位轉，並自動框住整個人。離得越近，近的手腳越大，透視越強
-import { add, cross, dot, mix, sub, unit, type Vec } from './vec'
+import { add, cross, dot, sub, unit, type Vec } from './vec'
 import type { Figure } from './figure'
 
 /** ahead 是畫面正中央看出去的方向；zoom：離鏡頭 1 公尺的地方，畫面有多高。算法要和 trace.wgsl 的 sight() 一致 */
@@ -12,11 +12,7 @@ const LOWEST = 0.06          // 鏡頭最低離地幾公尺
 const CLOSEST = 0.24         // 鏡頭離身體至少多遠
 const WIDEST = 3.4           // 視角最寬大約 120 度，再寬就看不出形狀了
 
-export function center(figure: Figure, look: string): Vec {
-  if (figure.joints[look]) return figure.joints[look]
-  const { pelvis, chest } = figure.joints
-  return mix(pelvis, chest, 0.5)
-}
+export const center = ({ joints }: Figure, look: string): Vec => joints[look] ?? joints['']
 
 /** room：畫面上下各有幾成被文字和按鈕蓋住 */
 export function frame(figure: Figure, view: View, ratio: number, room = { top: 0, bottom: 0 }): Camera {
@@ -30,7 +26,7 @@ export function frame(figure: Figure, view: View, ratio: number, room = { top: 0
   }
   // 先看著目標，再依照整個人在畫面上的範圍，把方向修正到正中央
   let ahead = unit(sub(at, eye)), zoom = 1
-  for (let n = 0; n < 6; n++) {
+  for (let n = 0; n < 8; n++) {
     const right = unit(cross(ahead, [0, 1, 0])), top = cross(right, ahead)
     let l = Infinity, r = -Infinity, b = Infinity, t = -Infinity
     for (const p of figure.points) {
@@ -42,10 +38,18 @@ export function frame(figure: Figure, view: View, ratio: number, room = { top: 0
     const wide = (r - l) / ratio, high = (t - b) / (1 - room.top - room.bottom)
     zoom = Math.min(Math.max(wide, high) * 1.14, WIDEST)
     // 上下被文字和按鈕蓋住的話，人避開那一段
-    ahead = unit(add(add(ahead, right, (l + r) / 2 * 0.9), top, (b + t) / 2 * 0.9 + (n === 5 ? (room.top - room.bottom) / 2 * zoom : 0)))
+    ahead = unit(add(add(ahead, right, (l + r) / 2 * 0.9), top, ((b + t) + (room.top - room.bottom) * zoom) / 2 * 0.9))
     if (Math.abs(ahead[1]) > 0.996) { const flat = Math.hypot(ahead[0], ahead[2]) || 1, k = 0.0894 / flat; ahead = [ahead[0] * k, 0.996 * Math.sign(ahead[1]), ahead[2] * k] }
   }
   return { eye, ahead, zoom }
+}
+
+/** 從這個角度看，至少要退到多遠，整個人才放得進畫面。貼得太近時，手腳會有一部分跑到鏡頭後面 */
+export function roomy(figure: Figure, view: View, ratio: number) {
+  for (let far = view.far; ; far *= 1.08) {
+    const camera = frame(figure, { ...view, far, at: undefined }, ratio), place = projector(camera, ratio, 1)
+    if (far > 3 || figure.points.every((p) => { const [x, y, z] = place(p); return z > 0.02 && x > 0 && x < ratio && y > 0 && y < 1 })) return far
+  }
 }
 
 /** 空間中的一點落在畫面的哪裡；z 是離鏡頭多深，負的就在背後 */

@@ -1,6 +1,6 @@
 // 人偶：讀零件、照姿勢擺好，做成 trace.wgsl 讀的一整個模型。
 // 姿勢是用選的，換姿勢時才算一次，所以顯示卡只要處理一個模型，拖鏡頭才會順
-import { add, cross, dot, part, spin, sub, turned, unit, type Turn, type Vec } from './vec'
+import { add, cross, dot, mix, part, spin, sub, turned, unit, type Turn, type Vec } from './vec'
 
 /** 手勢：食指到小指各三個關節彎幾度；拇指往掌心、往小指、指節彎幾度 */
 export const HANDS: Record<string, number[][]> = {
@@ -21,22 +21,48 @@ export interface Pose {
   male: Stance; female: Stance
 }
 interface Finger { k: number; way: Vec; long: number; axis: Vec; side: Vec }
-interface Part { name: string; bone: number; points: number; faces: number; nodes: number; along: Vec; from: Vec; finger?: Finger }
+/** 一塊零件用了幾個點、幾個三角形、幾個包圍盒 */
+export interface Piece { name: string; points: number; faces: number; nodes: number }
+interface Part extends Piece { bone: number; along: Vec; from: Vec; finger?: Finger }
 export interface Bone { name: string; up: number; pivot: Vec; rest: Turn }
-export interface Look { parts: Part[]; rest: Float32Array; coarse: Uint32Array; edges: Uint32Array; fine: Uint32Array; nodes: Uint16Array }
+/** coarse 是原本的三角形；fine 把每個切成四個，edges 是新的點夾在哪兩點中間 */
+export interface Net<P = Piece> { parts: P[]; coarse: Uint32Array; edges: Uint32Array; fine: Uint32Array; nodes: Uint16Array }
+export interface Look extends Net<Part> { rest: Float32Array }
 export interface Body { bones: Bone[]; body: Look; box: Look }
 export interface Seat { at: Vec; half: Vec }
 export interface Figure {
   mesh: ArrayBuffer
   low: Vec; high: Vec
-  /** 關節在哪裡，名稱同 Bone，再加上 crown 頭頂、toe.L、toe.R 腳尖 */
+  /** 關節在哪裡。身體的名稱同 Bone，再加上 crown 頭頂、toe.L、toe.R 腳尖；空的名稱是正中間 */
   joints: Record<string, Vec>
+  /** 側面小圖怎麼把關節連成線 */
+  limbs: string[][]
+  /** 動態線依序經過哪裡 */
+  flow: Vec[]
+  /** 比實物大幾倍 */
+  scale: number
   /** 每塊零件往各個方向最突出的點，鏡頭用來框住整個人 */
   points: Vec[]
   seat?: Seat
 }
 
-/** 展開 public/figure/ 的檔案（tools/figure.mjs 產生），並先把每個三角形切成四個，輪廓才不會有稜角 */
+/** 把每個三角形切成四個，輪廓才不會有稜角 */
+export function split(coarse: Uint32Array, n: number) {
+  const fine = new Uint32Array(coarse.length / 3 * 16), edges: number[] = [], made = new Map<number, number>()
+  const middle = (a: number, b: number) => {
+    const key = Math.min(a, b) * 65536 + Math.max(a, b)
+    let m = made.get(key)
+    if (m === undefined) { m = n + edges.length / 2; edges.push(a, b); made.set(key, m) }
+    return m
+  }
+  for (let t = 0; t < coarse.length; t += 3) {
+    const [a, b, c] = coarse.subarray(t, t + 3), x = middle(a, b), y = middle(b, c), z = middle(c, a)
+    fine.set([a, x, z, 0, x, b, y, 0, z, y, c, 0, x, y, z, 0], t / 3 * 16)
+  }
+  return { edges: new Uint32Array(edges), fine }
+}
+
+/** 展開 public/figure/ 的檔案（tools/figure.mjs 產生） */
 export function unpack(file: ArrayBuffer): Body {
   const [text, points, faces, count] = new Uint32Array(file, 0, 4), meta = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 16, text)))
   let from = 16 + text
@@ -46,26 +72,16 @@ export function unpack(file: ArrayBuffer): Body {
   let p0 = 0, f0 = 0, n0 = 0
   const look = (parts: Part[]): Look => {
     const np = parts.reduce((s, p) => s + p.points, 0), nf = parts.reduce((s, p) => s + p.faces, 0), nn = parts.reduce((s, p) => s + p.nodes, 0)
-    const rest = new Float32Array(np * 3), coarse = new Uint32Array(nf * 3), fine = new Uint32Array(nf * 16), edges: number[] = [], made = new Map<number, number>()
+    const rest = new Float32Array(np * 3), coarse = new Uint32Array(nf * 3)
     for (let i = 0; i < np; i++) for (let k = 0; k < 3; k++) rest[i * 3 + k] = xyz[points * k + p0 + i] / 32768 + (k === 1 ? 0.9 : 0)
-    const middle = (a: number, b: number) => {
-      const key = Math.min(a, b) * 65536 + Math.max(a, b)
-      let n = made.get(key)
-      if (n === undefined) { n = np + edges.length / 2; edges.push(a, b); made.set(key, n) }
-      return n
-    }
     let pp = 0, ff = 0
     for (const part of parts) {
-      for (let t = ff; t < ff + part.faces; t++) {
-        const [a, b, c] = [0, 1, 2].map((k) => corner[faces * k + f0 + t] + pp), x = middle(a, b), y = middle(b, c), z = middle(c, a)
-        coarse.set([a, b, c], t * 3)
-        fine.set([a, x, z, 0, x, b, y, 0, z, y, c, 0, x, y, z, 0], t * 16)
-      }
+      for (let t = ff; t < ff + part.faces; t++) for (let k = 0; k < 3; k++) coarse[t * 3 + k] = corner[faces * k + f0 + t] + pp
       pp += part.points; ff += part.faces
     }
     const nodes = tree.slice(n0, n0 + nn)
     p0 += np; f0 += nf; n0 += nn
-    return { parts, rest, coarse, edges: new Uint32Array(edges), fine, nodes }
+    return { parts, rest, coarse, ...split(coarse, np), nodes }
   }
   return { bones: meta.bones, body: look(meta.body), box: look(meta.box) }
 }
@@ -116,10 +132,10 @@ export function skin(bones: Bone[], { parts, rest }: Look, { turn, hands, toes }
   return P
 }
 
+const LIMBS = [['crown', 'neck', 'chest', 'pelvis'], ...['.L', '.R'].flatMap((s) => [['neck', 'arm_upper', 'arm_lower', 'hand'], ['pelvis', 'leg_upper', 'leg_lower', 'foot', 'toe']].map((l) => l.map((n, i) => (i ? n + s : n))))]
 export function posed(body: Body, pose: Pose, sex: 'male' | 'female', kind: 'body' | 'box'): Figure {
-  const { bones } = body, { parts, rest, coarse, edges, fine, nodes } = body[kind], { turn } = pose[sex], place = placed(bones, turn)
-  const nc = rest.length / 3, n = nc + edges.length / 2, P = new Float32Array(n * 3), N = new Float32Array(n * 3), cut = new Float32Array(n), mid = new Float32Array(n)
-  P.set(skin(bones, body[kind], pose[sex], place, kind === 'body'))
+  const { bones } = body, { parts, rest } = body[kind], { turn } = pose[sex], place = placed(bones, turn)
+  const nc = rest.length / 3, P = skin(bones, body[kind], pose[sex], place, kind === 'body'), cut = new Float32Array(nc), mid = new Float32Array(nc)
   let i = 0
   for (const p of parts) {
     const torso = !/\./.test(bones[p.bone].name)
@@ -137,7 +153,23 @@ export function posed(body: Body, pose: Pose, sex: 'male' | 'female', kind: 'bod
   for (let i = 0; i < nc * 3; i++) P[i] += move[i % 3]
   const joints: Record<string, Vec> = {}
   bones.forEach((b, i) => { joints[b.name] = add(place[i], move) })
-  const top = parts.find((p) => p.name === 'head')!, points: Vec[] = []
+  joints[''] = mix(joints.pelvis, joints.chest, 0.5)
+  let from = 0
+  for (const p of parts) {
+    if (p.name === 'head') joints.crown = furthest(P, from, p.points, sub(joints.head, joints.neck))
+    if (/^foot/.test(p.name)) joints[p.name.replace('foot', 'toe')] = furthest(P, from, p.points, turned(turn[p.bone], [0, 0, 1]))
+    from += p.points
+  }
+  return { ...build(body[kind], P, cut, mid), low: add(low, move), high: add(high, move), joints, limbs: LIMBS, scale: 1,
+    // 頭頂、脖子、骨盆到腳，用一條順的線帶過，不理會膝蓋的彎折
+    flow: [joints.crown, joints.neck, mix(joints['leg_upper.L'], joints['leg_upper.R'], 0.5), joints[pose.flow]],
+    seat: pose.seat ? sit(parts, P, joints.pelvis) : undefined }
+}
+
+/** 做成 trace.wgsl 讀的模型。P 是每個點的位置，cut 是第幾條橫切線，mid 是離中線多遠 */
+export function build({ parts, coarse, edges, fine, nodes }: Net, corners: Float32Array, cuts: Float32Array, mids: Float32Array): Pick<Figure, 'mesh' | 'points'> {
+  const nc = corners.length / 3, n = nc + edges.length / 2, P = new Float32Array(n * 3), N = new Float32Array(n * 3), cut = new Float32Array(n), mid = new Float32Array(n), points: Vec[] = []
+  P.set(corners); cut.set(cuts); mid.set(mids)
 
   // 法線：每個頂點把周圍三角形的方向加起來
   for (let t = 0; t < coarse.length; t += 3) {
@@ -169,12 +201,9 @@ export function posed(body: Body, pose: Pose, sex: 'male' | 'female', kind: 'bod
       for (let i = from; i < from + p.points; i++) { const d = P[i * 3] * w[0] + P[i * 3 + 1] * w[1] + P[i * 3 + 2] * w[2]; if (d < least) { least = d; a = i } if (d > most) { most = d; b = i } }
       ends.add(a).add(b)
     }
-    for (const i of ends) points.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]])
-    if (p === top) joints.crown = furthest(P, from, p.points, sub(joints.head, joints.neck))
-    if (/^foot/.test(p.name)) joints[p.name.replace('foot', 'toe')] = furthest(P, from, p.points, turned(turn[p.bone], [0, 0, 1]))
+    for (const i of ends) if (P[i * 3 + 1] >= 0) points.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2]])
     from += p.points
   }
-  const seat = pose.seat ? sit(parts, P, joints.pelvis) : undefined
 
   // 一格 16 位元組：標頭 1 格、每個頂點 2 格、每個三角形 1 格、每個包圍盒 2 格
   const over = parts.length * 2, faceAt = 1 + n * 2, treeAt = faceAt + fine.length / 4
@@ -210,20 +239,20 @@ export function posed(body: Body, pose: Pose, sex: 'male' | 'female', kind: 'bod
     root += p.nodes; face += p.faces; base += p.nodes
   }
   let used = 1
-  const build = (at: number, list: number[]) => {
+  const pair = (at: number, list: number[]) => {
     const o = cell(at)
     if (list.length === 1) { const c = cell(list[0]); u.copyWithin(o, c, c + 8); return }
     clear(o)
     for (const r of list) cover(o, cell(r), cell(r) + 4)
     const wide = [0, 1, 2].map((k) => f[o + 4 + k] - f[o + k]), k = wide.indexOf(Math.max(...wide)), middle = (r: number) => f[cell(r) + k] + f[cell(r) + 4 + k]
     list.sort((a, b) => middle(a) - middle(b))
-    const pair = used, half = list.length >> 1
+    const next = used, half = list.length >> 1
     used += 2
-    u[o + 3] = pair; u[o + 7] = 0
-    build(pair, list.slice(0, half)); build(pair + 1, list.slice(half))
+    u[o + 3] = next; u[o + 7] = 0
+    pair(next, list.slice(0, half)); pair(next + 1, list.slice(half))
   }
-  build(0, roots)
-  return { mesh: out, low: add(low, move), high: add(high, move), joints, points, seat }
+  pair(0, roots)
+  return { mesh: out, points }
 }
 
 function furthest(P: Float32Array, from: number, count: number, way: Vec): Vec {

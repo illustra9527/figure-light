@@ -23,6 +23,7 @@ struct Scene {
   seated: u32,          // 1 = 有方箱
   high: vec3f,
   seatAt: vec3f,
+  tones: u32,           // 五大調：0 不用、1 只分區、2 分區並上色
   seatHalf: vec3f,
 }
 @group(0) @binding(0) var<uniform> s: Scene;
@@ -35,6 +36,8 @@ struct Scene {
 @group(0) @binding(6) var<storage, read_write> soft: array<vec4f>;   // 低解析度的反光
 // 人偶，由 figure.ts 組好：標頭（三角形起點、包圍盒樹起點）、頂點、三角形、包圍盒樹
 @group(0) @binding(7) var<storage, read> mesh: array<vec4u>;
+@group(0) @binding(8) var<storage, read_write> raw: array<u32>;      // 分五大調要用的資料，見 measure
+@group(0) @binding(9) var<storage, read> zones: array<u32>;          // tones.ts 分好的結果：每一格是第幾調
 
 const PI = 3.14159265;
 const TARGET = vec3f(0.0, 1.0, 0.0);  // 燈對準的位置
@@ -42,6 +45,7 @@ const ROOM = 0.05;                    // 房間本身微弱的光，避免暗部
 const BOUNCES = 4;
 const BODY = 0;
 const SEAT = 1;
+const PROP = 2;                       // 手裡拿的東西，和人偶在同一個模型裡
 const FLOOR = 14;
 const WALL = 15;
 const WHITE = 0.8;
@@ -52,7 +56,7 @@ const SWEEP = 2.6;
 
 fn albedo(id: i32) -> f32 {
   if (id == BODY) { return WHITE; }
-  return select(0.3, 0.42, id == SEAT);
+  return select(0.3, 0.42, id == SEAT || id == PROP);
 }
 
 // ---------- 人偶 ----------
@@ -161,7 +165,7 @@ fn hit(o: vec3f, d: vec3f) -> Hit {
   let seat = seatHit(o, d);
   if (seat >= 0.0 && seat < h.t) { h = Hit(seat, SEAT); }
   let t = figureHit(o, d, h.t, false);
-  if (t >= 0.0) { h = Hit(t, BODY); }
+  if (t >= 0.0) { h = Hit(t, select(BODY, PROP, mesh[mesh[0].x + face.tri].w == 1u)); }
   return h;
 }
 fn covered(o: vec3f, d: vec3f, far: f32) -> bool {
@@ -172,7 +176,7 @@ fn covered(o: vec3f, d: vec3f, far: f32) -> bool {
 /** 剛打到的那一點的法線；人偶再加上橫切線的位置 */
 struct Front { n: vec3f, cut: vec2f }
 fn front(h: Hit, p: vec3f, d: vec3f) -> Front {
-  if (h.id == BODY) {
+  if (h.id == BODY || h.id == PROP) {
     let c = mesh[mesh[0].x + face.tri];
     let w = vec3f(1.0 - face.at.x - face.at.y, face.at);
     var n = vec3f(0.0);
@@ -241,6 +245,7 @@ fn bake(@builtin(global_invocation_id) id: vec3u) {
   var n = root;
   var best = REACH * REACH;
   var out = 1.0;
+  var nearest = 0u;
   loop {
     let first = mesh[n].w;
     let count = mesh[n + 1u].w;
@@ -251,7 +256,7 @@ fn bake(@builtin(global_invocation_id) id: vec3u) {
         let c = point(i, 2u);
         let w = nearestOn(p, a, b, c);
         let v = p - (a + (b - a) * w.x + (c - a) * w.y);
-        if (dot(v, v) < best) { best = dot(v, v); out = dot(v, cross(b - a, c - a)); }
+        if (dot(v, v) < best) { best = dot(v, v); out = dot(v, cross(b - a, c - a)); nearest = i; }
       }
     } else {
       let l = root + first * 2u;
@@ -268,7 +273,7 @@ fn bake(@builtin(global_invocation_id) id: vec3u) {
     n = stack[top];
   }
   var near = sqrt(best) * select(-1.0, 1.0, out >= 0.0);
-  var tone = WHITE;
+  var tone = albedo(select(BODY, PROP, mesh[mesh[0].x + nearest].w == 1u));
   if (s.seated == 1u) { let g = seatGap(p); if (g < near) { near = g; tone = albedo(SEAT); } }
   textureStore(bakeTo, id, vec4f(tone, 0.0, 0.0, near));
 }
@@ -283,18 +288,21 @@ fn marchGrid(o: vec3f, d: vec3f, far: f32) -> f32 {
   let stop = min(min(end.x, end.y), min(end.z, far));
   let near0 = t;
   // 手臂貼著身體的夾縫裡，出發點會落在旁邊那塊裡面。先讓它走出來，夾縫才不會變成死黑
+  // 離多遠才算走出來，每條光不一樣，有放行和沒放行的交界才不會是一條硬邊
+  let clear = 0.01 + 0.035 * chance();
   var out = false;
   for (var n = 0; n < 48 && t < stop; n++) {
     let h = look(o + d * t).a;
     if (h < 0.01 && (out || t > near0 + 0.05)) { return t; }
-    out = out || h >= 0.01;
+    out = out || h >= clear;
     t += max(h, 0.01);
   }
   return -1.0;
 }
 /** 離開表面一點點再出發，才不會撞到自己；但不能穿到地板底下，否則接觸處會漏光 */
 fn lift(p: vec3f, n: vec3f) -> vec3f {
-  let o = p + n * 0.026;
+  // 每條光離開的距離不一樣。都一樣的話，手指貼著東西的地方會有一圈硬邊：有的一出發就在手指裡面，有的在外面
+  let o = p + n * (0.02 + 0.03 * chance());
   return vec3f(o.x, max(o.y, 1e-3), o.z);
 }
 /** 照到的那一點：位置、法線、有多白 */
@@ -462,10 +470,10 @@ fn bounce(@builtin(global_invocation_id) id: vec3u) {
   var light = vec3f(0.0);
   if (t >= 0.0) {
     let n = unpackNormal(v.y);
-    let p = lift(placeOf(pixel, t), n);
+    let p = placeOf(pixel, t);
     seed = (id.y * size.x + id.x) * 9781u + 1u;    // 每次用同一組亂數，移動燈時不會閃爍
     let offset = vec2u(random(), random());
-    for (var i = 0u; i < 12u; i++) { light += gather(p, scatter(n, unit(offset + i * STEP[0]))) / 12.0; }
+    for (var i = 0u; i < 12u; i++) { light += gather(lift(p, n), scatter(n, unit(offset + i * STEP[0]))) / 12.0; }
   }
   soft[id.y * size.x + id.x] = vec4f(light, t);
 }
@@ -526,8 +534,8 @@ fn bounced(pixel: vec2u, p: vec3f, n: vec3f) -> vec3f {
   }
   return back / max(weight, 1e-6);
 }
-/** 影子也和同一個面上的鄰近像素平均：照得到的比例 */
-fn lamplight(pixel: vec2u, v: vec4u, n: vec3f) -> f32 {
+/** 影子也和同一個面上的鄰近像素平均：照得到的、所有的各佔多少 */
+fn lamplight(pixel: vec2u, v: vec4u, n: vec3f) -> vec2f {
   var open = 0.0;
   var all = 0.0;
   // 三角形權重剛好讓 16 個取樣點各佔一樣的份量
@@ -540,7 +548,7 @@ fn lamplight(pixel: vec2u, v: vec4u, n: vec3f) -> f32 {
       if ((w.w & 3u) == 1u) { open += k; }
     }
   }
-  return open / max(all, 0.25);
+  return vec2f(open, all);
 }
 fn preview(pixel: vec2u) -> vec3f {
   let v = seen[pixel.y * s.size.x + pixel.x];
@@ -550,7 +558,71 @@ fn preview(pixel: vec2u) -> vec3f {
   let p = placeOf(pixel, t);
   var e = 0.0;
   for (var k = 0.0; k < 4.0; k += 1.0) { e += 0.25 * shed(p, n, lampPoint(0.7 * vec2f(cos(k * 1.5708 + 0.4), sin(k * 1.5708 + 0.4)))); }
-  return albedo(owner(v.w)) * (warm() * e * lamplight(pixel, v, n) + bounced(pixel, p, n));
+  let light = lamplight(pixel, v, n);
+  return albedo(owner(v.w)) * (warm() * e * light.x / max(light.y, 0.25) + bounced(pixel, p, n));
+}
+
+/** 替 tones.ts 準備資料，每 4×4 個像素一格。從低位元起：看到什麼 4、燈照的情形 2（同 quick 的 shade）、面向燈的程度 10、彈回來多少 16 */
+@compute @workgroup_size(8, 8)
+fn measure(@builtin(global_invocation_id) id: vec3u) {
+  let size = softSize();
+  if (any(id.xy >= size)) { return; }
+  let pixel = softPixel(id.xy);
+  let v = seen[pixel.y * s.size.x + pixel.x];
+  let t = bitcast<f32>(v.x);
+  var cell = 63u;
+  if (t >= 0.0) {
+    let who = owner(v.w);
+    var count: array<u32, 4>;
+    for (var k = 0u; k < 16u; k++) {
+      let q = min(id.xy * CELL + vec2u(k & 3u, k >> 2u), s.size - 1u);
+      let w = seen[q.y * s.size.x + q.x].w;
+      if (owner(w) == who) { count[w & 3u]++; }
+    }
+    var how = 0u;
+    for (var k = 1u; k < 4u; k++) { if (count[k] > count[how]) { how = k; } }
+    let n = unpackNormal(v.y);
+    let p = placeOf(pixel, t);
+    let facing = dot(n, normalize(s.light - p));
+    if (how == 0u && facing < 0.12 && who < FLOOR) { how = 2u; }     // 光擦過去、被自己的起伏擋住，算是背光
+    else if (how == 2u && facing > 0.05) { how = 3u; }            // 不是背光，是在照射範圍外
+    let back = dot(bounced(pixel, p, n), vec3f(0.2126, 0.7152, 0.0722));
+    // 面向燈的程度不管遠近，同一個平面才會是同一調
+    let toward = max(dot(n, normalize(s.light - TARGET)), 0.0);
+    cell = u32(who) | (how << 4u) | (u32(toward * 1023.0) << 6u) | (u32(min(back, 1.0) * 65535.0) << 16u);
+  }
+  raw[id.y * size.x + id.x] = cell;
+}
+fn dye(zone: i32, gray: f32) -> vec3f { return mix(vec3f(gray), HUES[zone - 1] * (0.55 + 0.45 * gray), 0.7); }
+/** 五大調的顏色 */
+fn tint(pixel: vec2u, gray: f32) -> vec3f {
+  let size = vec2i(softSize());
+  let v = seen[pixel.y * s.size.x + pixel.x];
+  let who = owner(v.w);
+  if (who >= FLOOR) {      // 地板和牆只有投影，直接看影子，邊緣才細緻
+    let light = lamplight(pixel, v, unpackNormal(v.y));
+    return mix(vec3f(gray), dye(5, gray), smoothstep(0.42, 0.58, (light.y - light.x) / max(light.y, 1e-3)) * step(0.0, bitcast<f32>(v.x)));
+  }
+  // 人身上由每一格投票，交界才會是平順的曲線
+  let home = vec2f(pixel) / f32(CELL) - 0.5;
+  var vote: array<f32, 7>;
+  for (var y = -2; y <= 3; y++) {
+    for (var x = -2; x <= 3; x++) {
+      let c = clamp(vec2i(floor(home)) + vec2i(x, y), vec2i(0), size - 1);
+      let near = softPixel(vec2u(c));
+      if (owner(seen[near.y * s.size.x + near.x].w) != who) { continue; }
+      let away = vec2f(c) - home;
+      vote[zones[c.y * size.x + c.x] & 7u] += exp(-dot(away, away) * 0.3);
+    }
+  }
+  var color = vec3f(0.0);
+  var all = 1e-9;
+  for (var k = 0; k < 7; k++) {
+    let w = pow(vote[k], 9.0);
+    if (k == 0) { color += w * vec3f(gray); } else { color += w * dye(k, gray); }
+    all += w;
+  }
+  return color / all;
 }
 /** 分階用：把同一個面上的鄰近像素平均，像瞇眼看一樣去掉細節，交界處也不會有雜點 */
 fn squint(pixel: vec2u) -> vec3f {
@@ -609,7 +681,7 @@ fn contour(pixel: vec2u) -> f32 {
   if (sure < 1.0) { x = mix(preview(pixel), x, sure); }
   // 只壓縮快要過曝的部分，其餘亮度不動，明暗關係才可信
   x = select(x, 0.8 + 0.2 * (1.0 - exp((0.8 - x) / 0.2)), x > vec3f(0.8));
-  if (s.levels > 0u) { x = vec3f(dot(x, vec3f(0.2126, 0.7152, 0.0722))); }
+  if (s.levels > 0u || s.tones == 2u) { x = vec3f(dot(x, vec3f(0.2126, 0.7152, 0.0722))); }
   x = select(1.055 * pow(x, vec3f(1.0 / 2.4)) - 0.055, 12.92 * x, x < vec3f(0.0031308));
   if (s.levels > 0u) {
     // 依看起來的亮度平均切成幾段，每段只用中間那個灰；交界處柔化一個像素，才不會有鋸齒
@@ -618,6 +690,7 @@ fn contour(pixel: vec2u) -> f32 {
     let edge = clamp(fwidth(v), 0.01, 0.5);
     x = vec3f((floor(v) + smoothstep(1.0 - edge, 1.0, fract(v)) + 0.5) / n);
   }
+  if (s.tones == 2u) { x = tint(pixel, x.r); }
   // 亮的地方畫深線，暗的地方畫淺線
   if (s.lines == 1u) { let g = dot(x, vec3f(0.333)); x = mix(x, select(x + 0.22, x * 0.42, g > 0.3), 0.85 * contour(pixel)); }
   // 加上不到一階的雜訊，平滑的背景才不會出現一圈一圈的色階
