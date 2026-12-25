@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>人體速寫怎麼練？動態線、方塊化與透視縮短圖解</title>
-  <meta name="description" content="用同一尊人偶說明人體速寫的練法：動態線怎麼抓、肩線和髖線為什麼不平行、身體怎麼拆成方塊、手腳朝著你時怎麼畫透視縮短、仰視俯視差在哪裡，附一份 30 分鐘的練習菜單。">
+  <meta name="description" content="用同一尊人偶說明人體速寫的練法：動態線怎麼抓、肩線和髖線為什麼不平行、身體怎麼拆成方塊、手腳朝著你時怎麼畫透視縮短、仰視俯視差在哪裡、手要從哪裡開始畫，附一份 30 分鐘的練習菜單。">
   <link rel="canonical" href="https://illustra9527.github.io/figure-light/guide/">
   <link rel="icon" href="data:,">
   <meta property="og:type" content="article">
@@ -20,7 +20,7 @@
     "@context": "https://schema.org",
     "@type": "Article",
     "headline": "人體速寫怎麼練？動態線、方塊化與透視縮短圖解",
-    "description": "用同一尊人偶說明人體速寫的練法：動態線、肩線和髖線、方塊化、透視縮短、視平線、橫切線和大塊明暗，附 30 分鐘練習菜單。",
+    "description": "用同一尊人偶說明人體速寫的練法：動態線、肩線和髖線、方塊化、透視縮短、視平線、橫切線、大塊明暗和手，附 30 分鐘練習菜單。",
     "image": ["https://illustra9527.github.io/figure-light/guide/hero.webp", "https://illustra9527.github.io/figure-light/og.jpg"],
     "datePublished": "2026-12-25",
     "inLanguage": "zh-Hant-TW",
@@ -136,6 +136,12 @@
     .sexes dd { font-size: clamp(27px, 2.7vw, 36px); font-weight: 700; line-height: 1.4; color: #fff; font-variant-numeric: tabular-nums }
     .sexes dd small { display: block; font-size: 15px; font-weight: 400; color: #bdbdba }
 
+    /* 手：上排文字、手背、手心，下排方塊佔兩格、文字 */
+    .hands { display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: clamp(28px, 4vw, 56px) clamp(20px, 3vw, 44px); align-items: center }
+    .hands figure { align-self: start }
+    .hands img { height: auto; aspect-ratio: 3 / 4 }
+    .hands .wide { grid-column: 1 / 3; aspect-ratio: 25 / 16 }
+
     /* 菜單：一格的寬度就是花的時間，底色由暗到亮 */
     .menu ol { display: grid; grid-template-columns: 5fr 5fr 10fr 10fr; margin-block: 32px; list-style: none }
     .menu li { display: flex; flex-direction: column; min-height: 270px; padding: 20px clamp(12px, 1.5vw, 24px); font-size: 15px; line-height: 1.7 }
@@ -174,6 +180,8 @@
       .cut div { position: static; translate: none; padding: 28px var(--side) 0 }
       .sexes { grid-template-columns: 1fr 1fr; gap: 24px 0 }
       .sexes > div { grid-column: 1 / -1; order: -1 }
+      .hands { grid-template-columns: 1fr 1fr; gap: 24px 14px }
+      .hands > :is(div, .wide) { grid-column: 1 / -1 }
       .menu ol { grid-template-columns: 1fr; margin-inline: calc(var(--side) * -1) }
       .menu li { min-height: 0; padding: 18px var(--side) }
       .menu li:nth-child(n + 3) { padding-block: 34px }
@@ -287,6 +295,7 @@
         <img src="tone-3.webp" width="1200" height="1140" loading="lazy" alt="同一個畫面，只剩亮、中間、暗三種灰階">
       </div>
       <div class="wrap">
+        <p>打開觀察台的「五大調」，亮面、灰面、明暗交界線、反光和投影會直接標在人偶身上，也可以換成猜題。</p>
         <p>亮面、灰面、反光和投影怎麼分，可以看 <a href="https://illustra9527.github.io/sketch-light/guide/">素描光影的圖解</a>的說明。</p>
       </div>
     </section>
@@ -303,6 +312,21 @@
         <p class="after">這是兩尊人偶量出來的數字，真人差很多。先量眼前這個人的頭有多高，再拿去比身高和肩寬。</p>
       </div>
       <img src="female.webp" width="800" height="1064" loading="lazy" alt="同樣姿勢的女性人偶，標出肩線和髖線">
+    </section>
+
+    <section class="wrap hands">
+      <div>
+        <h2>手要從哪裡開始畫？</h2>
+        <p>先畫手掌，當成一塊有厚度的板子。拇指從手腕旁邊另外長出來，四根手指最後再加。</p>
+        <p>四根手指的關節不會排成一直線。把指節、中間兩排關節和指尖各連起來，會是四條弧線，中指那裡最高。</p>
+      </div>
+      <figure><img src="hand-back.webp" width="800" height="1064" loading="lazy" alt="張開的右手手背，指節、兩排關節和指尖各連成一條弧線"><figcaption><b>手背</b>手指從指節算起，中指比手背長一點。</figcaption></figure>
+      <figure><img src="hand-palm.webp" width="800" height="1064" loading="lazy" alt="同一隻手的手心，最下面的弧線在指縫下方，落在手掌裡"><figcaption><b>手心</b>指縫比指節高，手指看起來短一截。最下面那條弧線是指節的位置。</figcaption></figure>
+      <img class="wide" src="hand-box.webp" width="1500" height="960" loading="lazy" alt="用方塊組成、往前伸的手，手掌、拇指、手指和前臂各自分開">
+      <div>
+        <p>拆成方塊時，手掌一塊，拇指根部一塊，每根手指三段。先決定手掌朝哪裡，再排手指。握拳也是這幾塊，只是手指折了起來。</p>
+        <p>把觀察台切到「手」，有 12 個手勢可以繞著看，也能換左右手。</p>
+      </div>
     </section>
 
     <section class="wrap menu">
