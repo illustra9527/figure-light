@@ -39,6 +39,18 @@ const clean = async (page, n = 500) => {
 const state = async (page) => { await page.evaluate(() => { navigator.clipboard.writeText = (t) => { window.copied = t; return Promise.resolve() }; if (navigator.share) navigator.share = async ({ url }) => { window.copied = url } }); await page.locator('#share').evaluate((b) => b.click()); return Object.fromEntries(new URLSearchParams((await page.evaluate(() => window.copied)).split('#')[1])) }
 const turned = (a, b) => Math.abs(((a - b + 540) % 360 + 360) % 360 - 180)
 const settle = (page) => page.waitForTimeout(750)
+const pick = (page, name, value) => page.locator(`[name=${name}][value="${value}"]`).evaluate((i) => i.click())
+/** 剪影是黑底白人：最外圈有幾個白點、全部有幾個。sides：要看哪幾邊（上右下左） */
+async function outline(page, sides = [1, 1, 1, 1]) {
+  const png = await page.locator('#view').screenshot({ style: '#angles, .langs { visibility: hidden }' })
+  return page.evaluate(async ([src, [top, right, bottom, left]]) => {
+    const i = new Image(); i.src = src; await i.decode()
+    const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0)
+    const d = c.getImageData(0, 0, i.width, i.height).data; let edge = 0, all = 0
+    for (let y = 0; y < i.height; y += 2) for (let x = 0; x < i.width; x += 2) if (d[(y * i.width + x) * 4] > 150) { all++; if (left && x < 4 || top && y < 4 || right && x > i.width - 5 || bottom && y > i.height - 5) edge++ }
+    return [edge, all]
+  }, ['data:image/png;base64,' + png.toString('base64'), sides])
+}
 
 const pc = await open({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 })
 await pc.waitForTimeout(500)
@@ -86,15 +98,7 @@ for (const [sex, kind] of [['male', 'body'], ['female', 'body'], ['male', 'box']
   for (const id of await pc.evaluate(() => [...document.querySelectorAll('[name=pose]')].map((i) => i.value))) {
     await pc.locator(`[name=pose][value=${id}]`).evaluate((i) => i.click()); await settle(pc)
     await pc.getByRole('button', { name: '強透視' }).click(); await settle(pc)
-    // 剪影是黑底白人：畫面最外圈和按鈕那一列都不能有白的
-    const png = await pc.locator('#view').screenshot({ style: '#angles, .langs { visibility: hidden }' })
-    const edge = await pc.evaluate(async (src) => {
-      const i = new Image(); i.src = src; await i.decode()
-      const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); c.drawImage(i, 0, 0)
-      const d = c.getImageData(0, 0, i.width, i.height).data; let edge = 0, all = 0
-      for (let y = 0; y < i.height; y += 2) for (let x = 0; x < i.width; x += 2) if (d[(y * i.width + x) * 4] > 150) { all++; if (x < 4 || y < 4 || x > i.width - 5 || y > i.height - 5) edge++ }
-      return [edge, all]
-    }, 'data:image/png;base64,' + png.toString('base64'))
+    const edge = await outline(pc)
     if (edge[0] || edge[1] < 20000) out.push(id + edge)
   }
   check(`強透視整個人都在畫面裡：${sex} ${kind}`, !out.length, ...out)
@@ -166,6 +170,72 @@ await pc.locator('[name=levels][value="0"]').evaluate((i) => i.click())
   check('拖動鏡頭：每格 16 毫秒以內', ms[Math.floor(ms.length / 2)] < 16, '中位數', ms[Math.floor(ms.length / 2)], '最慢', ms.at(-1), v)
 }
 
+// 手：前臂會伸出畫面，所以每個手勢只看上緣有沒有切到指尖；換左右手是整個畫面左右相反
+{
+  const p = await open({ viewport: { width: 1280, height: 800 } })
+  await pick(p, 'part', 'hand'); await clean(p, 60)
+  check('換成手：回到整隻手', (await state(p)).part === 'hand' && (await state(p)).look === '')
+  await pick(p, 'levels', 1)
+  for (const [side, kind] of [['right', 'body'], ['right', 'box'], ['left', 'body']]) {
+    await pick(p, 'side', side); await pick(p, 'kind', kind)
+    const out = []
+    for (const id of await p.evaluate(() => [...document.querySelectorAll('[name=grip]')].map((i) => i.value))) {
+      await pick(p, 'grip', id); await settle(p)
+      for (const name of ['正面', '強透視']) {
+        await p.getByRole('button', { name, exact: true }).click(); await settle(p)
+        const edge = await outline(p, [1, 0, 0, 0])
+        if (edge[0] || edge[1] < 5000) { out.push(id + name + edge); await p.screenshot({ path: `${OUT}/切到-${id}-${name}-${side}-${kind}.png` }) }
+      }
+    }
+    check(`每個手勢的指尖都在畫面裡：${side} ${kind}`, !out.length, ...out)
+  }
+  await pick(p, 'grip', 'point'); await settle(p)
+  const shot = async () => { await p.waitForTimeout(400); return (await p.locator('#view').screenshot({ style: '#angles, .langs { visibility: hidden }' })).toString('base64') }
+  const a = await state(p), one = await shot(); await pick(p, 'side', 'right'); await settle(p)
+  const b = await state(p), two = await shot()
+  const same = await p.evaluate(async (list) => {
+    const [m, n] = await Promise.all(list.map(async (s, k) => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = new OffscreenCanvas(i.width, i.height).getContext('2d'); if (k) { c.translate(i.width, 0); c.scale(-1, 1) } c.drawImage(i, 0, 0); return c.getImageData(0, 0, i.width, i.height).data }))
+    let off = 0; for (let k = 0; k < m.length; k += 4) if (Math.abs(m[k] - n[k]) > 60) off++
+    return off / (m.length / 4)
+  }, [one, two])
+  check('左右手：剪影左右相反', a.side === 'left' && b.side === 'right' && same < 0.01, Math.round(same * 1000) / 10 + '% 不同')
+  await pick(p, 'levels', 0); await pick(p, 'grip', 'relax'); await p.locator('[name=line][value=tilt]').evaluate((i) => i.checked || i.click()); await clean(p)
+  await p.screenshot({ path: `${OUT}/手.png` })
+  const c = await state(p), other = await open({ viewport: { width: 1280, height: 800 } }, '#' + new URLSearchParams(c)), d = await state(other)
+  check('分享手的畫面', c.grip === 'relax' && JSON.stringify(c) === JSON.stringify(d), JSON.stringify(c))
+  await other.close()
+  await p.locator('#quick').click(); await p.locator('#pace button[value="0.5"]').click(); await p.waitForSelector('.drawing')
+  const e = await state(p); await p.locator('#skip').click(); const f = await state(p)
+  check('手的連續速寫：換手勢，不會跳回身體', f.part === 'hand' && e.grip !== f.grip, e.grip, f.grip)
+  await p.locator('#stop').click()
+
+  // 五大調：身體和手都標得出五個名字，不互相重疊；猜題選對會算分，下一題會換地方
+  for (const part of ['body', 'hand']) {
+    await p.evaluate((h) => { location.hash = h }, part === 'body' ? 'part=body&pose=ground&sex=male&tones=show&look=&line=&a=38&u=12&f=3&la=-7&lu=42' : 'part=hand&grip=fist&side=right&tones=show&look=&line=&a=20&u=10&f=3.2&la=-30&lu=42')
+    await clean(p); await p.waitForTimeout(500)
+    const tags = await p.evaluate(() => [...document.querySelectorAll('#tags > div:not([hidden]) span')].map((s) => { const b = s.getBoundingClientRect(); return [s.textContent, b.left, b.top, b.right, b.bottom] }))
+    const hit = tags.some((m, i) => tags.some((n, j) => i < j && m[1] < n[3] && m[3] > n[1] && m[2] < n[4] && m[4] > n[2]))
+    check(`五大調標示：${part}`, tags.length === 5 && !hit, tags.map((m) => m[0]).join('、'))
+    await p.screenshot({ path: `${OUT}/五大調-${part}.png` })
+    await pick(p, 'tones', 'quiz'); let right = 0, inside = true
+    for (let i = 0; i < 3; i++) {
+      await p.waitForSelector('#ring:not([hidden])', { state: 'attached', timeout: 30000 })
+      inside &&= await p.evaluate(() => { const r = document.querySelector('#ring').getBoundingClientRect(), q = document.querySelector('#quiz').getBoundingClientRect(), v = document.querySelector('#view').getBoundingClientRect(); return r.left - 16 >= v.left && r.left + 16 <= v.right && r.top - 16 >= v.top && r.top + 16 <= q.top })
+      await p.locator('#quiz div button').nth(i).click()
+      if (/^對/.test(await p.locator('#quiz p').textContent())) right++
+      if (i === 0) { await clean(p, 100); await p.screenshot({ path: `${OUT}/猜題-${part}.png` }) }
+      await p.locator('#next').click()
+    }
+    await p.waitForSelector('#ring:not([hidden])', { state: 'attached', timeout: 30000 })
+    check(`五大調猜題：${part}`, inside && (await p.locator('#quiz small').textContent()).includes(`${right}／3`), await p.locator('#quiz small').textContent(), inside ? '' : '圈到面板下面')
+    await pick(p, 'tones', 'off')
+  }
+  // 猜題時開始計時作畫，題目要收起來
+  await pick(p, 'tones', 'quiz'); await p.locator('#quick').click(); await p.locator('#pace button[value="0.5"]').click(); await p.waitForSelector('.drawing')
+  check('猜題時開始連續速寫：題目收起來', await p.locator('#quiz').isHidden() && await p.locator('#ring').isHidden())
+  await p.close()
+}
+
 // 手機和平板
 for (const [name, width, height] of [['手機', 390, 760], ['平板', 820, 1100]]) {
   const m = await open({ viewport: { width, height }, deviceScaleFactor: 3, hasTouch: true, isMobile: true })
@@ -173,6 +243,11 @@ for (const [name, width, height] of [['手機', 390, 760], ['平板', 820, 1100]
     await m.locator('.tabs label').nth(i).click(); await m.waitForTimeout(100)
     await m.screenshot({ path: `${OUT}/${name}-${tab}.png` })
   }
+  await pick(m, 'part', 'hand'); await clean(m, 60); await m.locator('.tabs label').nth(2).click(); await m.waitForTimeout(100)
+  await m.screenshot({ path: `${OUT}/${name}-手.png` })
+  const stack = await m.evaluate(() => { const b = [...document.querySelectorAll('#panel fieldset, #panel .who > *')].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.top > innerHeight / 2); return b.some((m, i) => b.some((n, j) => i < j && m.left < n.right - 1 && m.right > n.left + 1 && m.top < n.bottom - 1 && m.bottom > n.top + 1)) })
+  check(`${name}：設定的每一排沒有疊在一起`, !stack)
+  await pick(m, 'part', 'body'); await clean(m, 60)
   const fits = await m.evaluate(() => { const a = document.querySelector('#panel'); return a.scrollWidth <= a.clientWidth && document.documentElement.scrollHeight <= innerHeight })
   const cdp = await m.context().newCDPSession(m), touch = (type, ...at) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) })
   const a = await state(m)
